@@ -29,7 +29,7 @@ export default function Home() {
             animation: "fadeUp 0.9s ease forwards",
           }}
         >
-          TulgaTour
+          Tulga Tour
         </p>
 
         <h1
@@ -40,7 +40,7 @@ export default function Home() {
             animation: "fadeUp 1s ease 0.15s forwards",
           }}
         >
-          Сайт засвартай
+          Сайт засвартай.
         </h1>
 
         <span
