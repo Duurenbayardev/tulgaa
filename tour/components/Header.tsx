@@ -49,10 +49,10 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
                 : "bg-white/95 backdrop-blur-md border-[#e8eee8] shadow-sm"
                 }`}
         >
-            <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-                {/* Logo */}
+            <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between">
+                {/* Logo - Reduced height */}
                 <a href="/" className="flex items-center group">
-                    <div className="relative w-40 h-20 flex-shrink-0">
+                    <div className="relative w-24 h-12 flex-shrink-0">
                         <Image
                             src={logoSrc}
                             alt="TULGA TOUR"
@@ -64,7 +64,7 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
                 </a>
 
                 {/* Desktop Navigation */}
-                <div className="hidden lg:flex items-center gap-8 xl:gap-10 text-sm font-normal tracking-wide">
+                <div className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-normal tracking-wide">
                     {navItems.map((item) => {
                         const isActive = currentPage === item.key;
 
@@ -83,7 +83,7 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
                             <a
                                 key={item.key}
                                 href={item.href}
-                                className={`transition-colors pb-1 border-b-2 ${isActive && !shouldBeTransparent
+                                className={`transition-colors pb-0.5 border-b-2 ${isActive && !shouldBeTransparent
                                     ? activeBorder
                                     : isActive && shouldBeTransparent
                                         ? activeBorder
@@ -97,9 +97,9 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
                 </div>
 
                 {/* Right side: Language & Mobile Toggle */}
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                     <div
-                        className={`hidden sm:flex items-center gap-2 text-sm font-normal px-3 py-1.5 rounded-full transition-colors duration-300 ${shouldBeTransparent
+                        className={`hidden sm:flex items-center gap-2 text-sm font-normal px-2.5 py-1 rounded-full transition-colors duration-300 ${shouldBeTransparent
                             ? "text-white/80 bg-white/10 backdrop-blur-sm"
                             : "text-[#3a4a3a] bg-[#f5f8f5]"
                             }`}
@@ -131,13 +131,13 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
                     </div>
                     <button
                         onClick={() => setIsMenuOpen(!isMenuOpen)}
-                        className={`lg:hidden transition-colors p-2 rounded-lg ${shouldBeTransparent
+                        className={`lg:hidden transition-colors p-1.5 rounded-lg ${shouldBeTransparent
                             ? "text-white hover:bg-white/10"
                             : "text-[#1a2e1a] hover:bg-[#f5f8f5]"
                             }`}
                         aria-label="Toggle menu"
                     >
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -152,20 +152,20 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
             {/* Mobile Menu */}
             {isMenuOpen && (
                 <div
-                    className={`lg:hidden backdrop-blur-sm border-t py-4 px-6 shadow-lg transition-colors duration-300 ${shouldBeTransparent
+                    className={`lg:hidden backdrop-blur-sm border-t py-3 px-6 shadow-lg transition-colors duration-300 ${shouldBeTransparent
                         ? "bg-black/30 border-white/10"
                         : "bg-white/98 border-[#e8eee8]"
                         }`}
                 >
                     <div
-                        className={`flex flex-col gap-2 text-sm font-normal ${shouldBeTransparent ? "text-white/90" : "text-[#3a4a3a]"
+                        className={`flex flex-col gap-1.5 text-sm font-normal ${shouldBeTransparent ? "text-white/90" : "text-[#3a4a3a]"
                             }`}
                     >
                         {navItems.map((item) => (
                             <a
                                 key={item.key}
                                 href={item.href}
-                                className={`transition-colors py-2 px-3 rounded-lg ${shouldBeTransparent
+                                className={`transition-colors py-1.5 px-3 rounded-lg ${shouldBeTransparent
                                     ? "hover:text-white hover:bg-white/10"
                                     : "hover:text-[#1a4a1a] hover:bg-[#f5f8f5]"
                                     }`}
@@ -174,7 +174,7 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
                             </a>
                         ))}
                         <div
-                            className={`flex items-center gap-3 pt-3 mt-2 text-sm ${shouldBeTransparent
+                            className={`flex items-center gap-3 pt-2 mt-1.5 text-sm ${shouldBeTransparent
                                 ? "border-t border-white/10"
                                 : "border-t border-[#e8eee8]"
                                 }`}
@@ -209,4 +209,4 @@ export default function Header({ currentPage = "home" }: HeaderProps) {
             )}
         </header>
     );
-}
+}   
