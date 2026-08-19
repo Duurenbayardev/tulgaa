@@ -23,13 +23,13 @@ export default function Home() {
       id: 2,
       title: "Тэнгэрийн хаалга",
       subtitle: "Жанжиажи эшүүд нислэгтэй аялал",
-      image: "https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=1920&q=80",
+      image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlwWiRDES5yKwMAVscOpbWCnU0isZh-DnikTyz21-xfynhyOq60921wL0&s=10  ",
     },
     {
       id: 3,
       title: "Хөвсгөлийн эрдэнэ",
       subtitle: "Цэнхэр нуурын эргээс эхлэх аялал",
-      image: "https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=1920&q=80",
+      image: "https://natureroamers.com/wp-content/uploads/2026/07/scenic-mountain-travel-destinations-1.jpg",
     },
   ];
 
