@@ -152,7 +152,7 @@ export default function FAQPage() {
             {/* Footer */}
             <footer className="border-t border-[#e0ece0] py-8 px-6 bg-white mt-8">
                 <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-[#5a6a5a] tracking-wide">
-                    <p>© 2026 Монгол Аялал — curated travel experiences</p>
+                    <p>© 2026 Тулга Тоур — curated travel experiences</p>
                     <div className="flex items-center gap-6">
                         <a href="#" className="hover:text-[#1a4a1a] transition-colors">Нууцлал</a>
                         <a href="#" className="hover:text-[#1a4a1a] transition-colors">Нөхцөл</a>

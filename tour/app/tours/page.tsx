@@ -2,7 +2,9 @@
 
 import Header from "@/components/Header";
 import Image from "next/image";
+import Link from "next/link";
 import { useState, useMemo } from "react";
+import { allTours } from "../data/tours";
 
 export default function ToursPage() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -38,235 +40,6 @@ export default function ToursPage() {
         },
     ];
 
-    // Tour data - expanded with more choices
-    const allTours = [
-        {
-            id: 1,
-            destination: "Egypt",
-            title: "ЕГИПЕТ УЛСЫН АЯЛАЛ",
-            date: "2026.09.02 – 09.08",
-            price: 6590000,
-            priceDisplay: "6,590,000₮",
-            days: 7,
-            daysDisplay: "7 өдөр",
-            tag: null,
-            type: "Гадаад аялал",
-            bgGradient: "from-[#f0e8d8] to-[#d4b896]",
-            month: "Есдүгээр сар",
-            country: "Египет",
-        },
-        {
-            id: 2,
-            destination: "China",
-            title: "МАЛЧДЫН ТУРШЛАГА СУДЛАХ АЯЛАЛ",
-            date: "2026.10.29 – 11.03",
-            price: 990000,
-            priceDisplay: "990,000₮",
-            days: 6,
-            daysDisplay: "6 өдөр",
-            tag: "Захиалгат",
-            type: "Дотоод аялал",
-            bgGradient: "from-[#e8f0e8] to-[#b0d0b0]",
-            month: "Аравдугаар сар",
-            country: "Хятад",
-        },
-        {
-            id: 3,
-            destination: "China",
-            title: "ЖИНИН - ДАТУН - ХӨХ ХОТЫН АЯЛАЛ",
-            date: "2026.08.29 – 09.03",
-            price: 990000,
-            priceDisplay: "990,000₮",
-            days: 6,
-            daysDisplay: "6 өдөр",
-            tag: null,
-            type: "Дотоод аялал",
-            bgGradient: "from-[#e8eaf0] to-[#b0bcd4]",
-            month: "Наймдугаар сар",
-            country: "Хятад",
-        },
-        {
-            id: 4,
-            destination: "Indonesia",
-            title: "БАЛИ АРЛЫН АЯЛАЛ",
-            date: "2026.09.07 – 09.15",
-            price: 5590000,
-            priceDisplay: "5,590,000₮",
-            days: 9,
-            daysDisplay: "9 өдөр",
-            tag: "Premium",
-            type: "Гадаад аялал",
-            bgGradient: "from-[#e8f4f0] to-[#a8d4c4]",
-            month: "Есдүгээр сар",
-            country: "Индонез",
-        },
-        {
-            id: 5,
-            destination: "China",
-            title: "НИСЛЭГТЭЙ АЯЛАЛ",
-            date: "2026.09.02 – 09.08",
-            price: 6590000,
-            priceDisplay: "6,590,000₮",
-            days: 7,
-            daysDisplay: "7 өдөр",
-            tag: "Medical Check-up",
-            type: "Дотоод аялал",
-            bgGradient: "from-[#f0ece8] to-[#d4c8b8]",
-            month: "Есдүгээр сар",
-            country: "Хятад",
-        },
-        {
-            id: 6,
-            destination: "China",
-            title: "ЖИНИН - ОРДОС - ХӨХ ХОТЫН АЯЛАЛ",
-            date: "2026.09.02 – 09.08",
-            price: 6590000,
-            priceDisplay: "6,590,000₮",
-            days: 7,
-            daysDisplay: "7 өдөр",
-            tag: "Захиалгат",
-            type: "Дотоод аялал",
-            bgGradient: "from-[#e8ecf0] to-[#b0c4d4]",
-            month: "Есдүгээр сар",
-            country: "Хятад",
-        },
-        {
-            id: 7,
-            destination: "Japan",
-            title: "ТОКИО ХОТЫН АЯЛАЛ",
-            date: "2026.11.05 – 11.15",
-            price: 8750000,
-            priceDisplay: "8,750,000₮",
-            days: 11,
-            daysDisplay: "11 өдөр",
-            tag: "Premium",
-            type: "Гадаад аялал",
-            bgGradient: "from-[#e8eaf0] to-[#c8d4e0]",
-            month: "Арваннэгдүгээр сар",
-            country: "Япон",
-        },
-        {
-            id: 8,
-            destination: "Mongolia",
-            title: "ГОВЬ ЦӨЛИЙН АЯЛАЛ",
-            date: "2026.07.15 – 07.22",
-            price: 1850000,
-            priceDisplay: "1,850,000₮",
-            days: 8,
-            daysDisplay: "8 өдөр",
-            tag: null,
-            type: "Дотоод аялал",
-            bgGradient: "from-[#f0e8d8] to-[#d4c8b8]",
-            month: "Долдугаар сар",
-            country: "Монгол",
-        },
-        {
-            id: 9,
-            destination: "Thailand",
-            title: "ПХУКЕТ АРЛЫН АЯЛАЛ",
-            date: "2026.12.01 – 12.10",
-            price: 7250000,
-            priceDisplay: "7,250,000₮",
-            days: 10,
-            daysDisplay: "10 өдөр",
-            tag: null,
-            type: "Гадаад аялал",
-            bgGradient: "from-[#e8f4e8] to-[#c8dcc8]",
-            month: "Арванхоёрдугаар сар",
-            country: "Тайланд",
-        },
-        {
-            id: 10,
-            destination: "South Korea",
-            title: "СӨУЛИЙН СОЁЛЫН АЯЛАЛ",
-            date: "2026.10.10 – 10.18",
-            price: 4250000,
-            priceDisplay: "4,250,000₮",
-            days: 9,
-            daysDisplay: "9 өдөр",
-            tag: null,
-            type: "Гадаад аялал",
-            bgGradient: "from-[#f0ece8] to-[#d8d0c8]",
-            month: "Аравдугаар сар",
-            country: "Солонгос",
-        },
-        {
-            id: 11,
-            destination: "Mongolia",
-            title: "ХӨВСГӨЛ НУУРЫН АЯЛАЛ",
-            date: "2026.08.05 – 08.12",
-            price: 2150000,
-            priceDisplay: "2,150,000₮",
-            days: 8,
-            daysDisplay: "8 өдөр",
-            tag: null,
-            type: "Дотоод аялал",
-            bgGradient: "from-[#e8f4f0] to-[#c8dcd4]",
-            month: "Наймдугаар сар",
-            country: "Монгол",
-        },
-        {
-            id: 12,
-            destination: "France",
-            title: "ПАРИС ХОТЫН АЯЛАЛ",
-            date: "2026.09.20 – 09.30",
-            price: 9850000,
-            priceDisplay: "9,850,000₮",
-            days: 11,
-            daysDisplay: "11 өдөр",
-            tag: "Premium",
-            type: "Гадаад аялал",
-            bgGradient: "from-[#e8e8f0] to-[#c8c8dc]",
-            month: "Есдүгээр сар",
-            country: "Франц",
-        },
-        {
-            id: 13,
-            destination: "Mongolia",
-            title: "МОРИН АЯЛАЛ - ТЭРЭЛЖ",
-            date: "2026.08.15 – 08.16",
-            price: 350000,
-            priceDisplay: "350,000₮",
-            days: 2,
-            daysDisplay: "2 өдөр",
-            tag: null,
-            type: "Морин аялал",
-            bgGradient: "from-[#e8f4e8] to-[#c8dcc8]",
-            month: "Наймдугаар сар",
-            country: "Монгол",
-        },
-        {
-            id: 14,
-            destination: "Mongolia",
-            title: "МОТО АЯЛАЛ - ГОВЬ",
-            date: "2026.07.20 – 07.25",
-            price: 850000,
-            priceDisplay: "850,000₮",
-            days: 6,
-            daysDisplay: "6 өдөр",
-            tag: null,
-            type: "Мото аялал",
-            bgGradient: "from-[#f0e8d8] to-[#d4b896]",
-            month: "Долдугаар сар",
-            country: "Монгол",
-        },
-        {
-            id: 15,
-            destination: "Mongolia",
-            title: "ХҮҮХДИЙН АЯЛАЛ - ХӨВСГӨЛ",
-            date: "2026.08.10 – 08.14",
-            price: 450000,
-            priceDisplay: "450,000₮",
-            days: 5,
-            daysDisplay: "5 өдөр",
-            tag: "Гэр бүл",
-            type: "Хүүхдийн аялал",
-            bgGradient: "from-[#e8f0f4] to-[#c8d4dc]",
-            month: "Наймдугаар сар",
-            country: "Монгол",
-        },
-    ];
-
     // Months for dropdown
     const months = [
         "Нэгдүгээр сар", "Хоёрдугаар сар", "Гуравдугаар сар",
@@ -275,12 +48,17 @@ export default function ToursPage() {
         "Аравдугаар сар", "Арваннэгдүгээр сар", "Арванхоёрдугаар сар",
     ];
 
-    // Countries for dropdown
-    const countries = [
-        "Монгол", "Хятад", "Япон", "Солонгос",
-        "Египет", "Индонез", "Тайланд", "Вьетнам",
-        "Франц", "Итали", "Испани", "Турк",
-    ];
+    // Get unique countries from tours data
+    const countries = useMemo(() => {
+        const countrySet = new Set(allTours.map(tour => tour.country));
+        return Array.from(countrySet).sort();
+    }, []);
+
+    // Get unique months from tours data
+    const availableMonths = useMemo(() => {
+        const monthSet = new Set(allTours.map(tour => tour.month));
+        return Array.from(monthSet).sort();
+    }, []);
 
     // Toggle category expansion
     const toggleCategory = (categoryName: string) => {
@@ -334,7 +112,7 @@ export default function ToursPage() {
             // Country filter
             const matchesCountry = selectedCountry ? tour.country === selectedCountry : true;
 
-            // Duration filter
+            // Duration filter (using days from data)
             const matchesDuration = tour.days <= duration;
 
             // Price filter
@@ -355,6 +133,11 @@ export default function ToursPage() {
         if (activeNestedCategory) return activeNestedCategory;
         if (activeSubCategory) return activeSubCategory;
         return activeCategory;
+    };
+
+    // Smooth scroll to top function
+    const scrollToTop = () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     return (
@@ -615,9 +398,11 @@ export default function ToursPage() {
                             {/* Tour Cards */}
                             <div className="space-y-4">
                                 {filteredTours.map((tour) => (
-                                    <div
+                                    <Link
                                         key={tour.id}
-                                        className="group flex flex-col sm:flex-row rounded-2xl border border-[#e8eee8] overflow-hidden hover:border-[#b8ccb8] hover:shadow-[0_4px_16px_rgba(26,58,26,0.06)] transition-all duration-300"
+                                        href={`/tours/${tour.id}`}
+                                        onClick={scrollToTop}
+                                        className="group flex flex-col sm:flex-row rounded-2xl border border-[#e8eee8] overflow-hidden hover:border-[#b8ccb8] hover:shadow-[0_4px_16px_rgba(26,58,26,0.06)] transition-all duration-300 cursor-pointer"
                                     >
                                         {/* Image/Color block */}
                                         <div className={`sm:w-48 md:w-56 aspect-[4/3] sm:aspect-auto bg-gradient-to-br ${tour.bgGradient} relative overflow-hidden flex-shrink-0`}>
@@ -652,7 +437,7 @@ export default function ToursPage() {
                                                     <span className="text-[10px] text-[#8a9a8a] font-normal tracking-wide">{tour.daysDisplay}</span>
                                                 </div>
 
-                                                <h3 className="text-base font-medium text-[#1a2e1a] tracking-wide leading-tight">
+                                                <h3 className="text-base font-medium text-[#1a2e1a] tracking-wide leading-tight group-hover:text-[#2a5a2a] transition-colors">
                                                     {tour.title}
                                                 </h3>
 
@@ -666,12 +451,12 @@ export default function ToursPage() {
 
                                             <div className="flex items-center justify-between mt-3 pt-3 border-t border-[#e8eee8]">
                                                 <span className="text-lg font-medium text-[#1a3a1a] tracking-wide">{tour.priceDisplay}</span>
-                                                <button className="text-sm font-normal text-[#1a3a1a] hover:text-white px-4 py-1.5 rounded-full border border-[#d4e0d4] hover:bg-[#1a3a1a] hover:border-[#1a3a1a] transition-all duration-300 tracking-wide">
-                                                    Захиалах
-                                                </button>
+                                                <span className="text-sm font-normal text-[#1a3a1a] hover:text-white px-4 py-1.5 rounded-full border border-[#d4e0d4] hover:bg-[#1a3a1a] hover:border-[#1a3a1a] transition-all duration-300 tracking-wide group-hover:bg-[#1a3a1a] group-hover:text-white group-hover:border-[#1a3a1a]">
+                                                    Дэлгэрэнгүй
+                                                </span>
                                             </div>
                                         </div>
-                                    </div>
+                                    </Link>
                                 ))}
                             </div>
 
@@ -703,7 +488,7 @@ export default function ToursPage() {
             {/* Footer */}
             <footer className="border-t border-[#e8eee8] py-8 px-6 bg-white mt-8">
                 <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-normal text-[#5a6a5a] tracking-wide">
-                    <p>© 2026 Монгол Аялал — curated travel experiences</p>
+                    <p>© 2026 Тулга Тоур — curated travel experiences</p>
                     <div className="flex items-center gap-6">
                         <a href="#" className="hover:text-[#1a4a1a] transition-colors">Нууцлал</a>
                         <a href="#" className="hover:text-[#1a4a1a] transition-colors">Нөхцөл</a>

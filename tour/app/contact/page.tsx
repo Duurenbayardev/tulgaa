@@ -58,7 +58,7 @@ export default function ContactPage() {
                                 <div>
                                     <p className="text-xs font-medium text-[#8a9a8a] tracking-wide uppercase">Утас</p>
                                     <a href="tel:+97675707779" className="text-sm font-medium text-[#1a2e1a] hover:text-[#2a5a2a] transition-colors">
-                                        (+976) 75707779
+                                        (+976) 89079774
                                     </a>
                                 </div>
                             </div>
@@ -74,7 +74,7 @@ export default function ContactPage() {
                                 <div>
                                     <p className="text-xs font-medium text-[#8a9a8a] tracking-wide uppercase">И-мэйл</p>
                                     <a href="mailto:info@mongolayalal.mn" className="text-sm font-medium text-[#1a2e1a] hover:text-[#2a5a2a] transition-colors">
-                                        info@mongolayalal.mn
+                                        Tulgatour.mongolia@gmail.com
                                     </a>
                                 </div>
                             </div>
@@ -91,8 +91,7 @@ export default function ContactPage() {
                                 <div>
                                     <p className="text-xs font-medium text-[#8a9a8a] tracking-wide uppercase">Хаяг</p>
                                     <p className="text-sm font-medium text-[#1a2e1a] leading-tight">
-                                        Улаанбаатар хот, Сүхбаатар дүүрэг,<br />
-                                        11-р хороо, PRO-One оффис 1505 тоот
+                                        Баянгол дүүрэг, 2-р хороо, Рокмон Бьюлдинг, 8 давхарт, 803 тоот
                                     </p>
                                 </div>
                             </div>
@@ -190,7 +189,7 @@ export default function ContactPage() {
             {/* Footer */}
             <footer className="border-t border-[#e0ece0] py-8 px-6 bg-white mt-8">
                 <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-[#5a6a5a] tracking-wide">
-                    <p>© 2026 Монгол Аялал — curated travel experiences</p>
+                    <p>© 2026 Тулга Тоур — curated travel experiences</p>
                     <div className="flex items-center gap-6">
                         <a href="#" className="hover:text-[#1a4a1a] transition-colors">Нууцлал</a>
                         <a href="#" className="hover:text-[#1a4a1a] transition-colors">Нөхцөл</a>

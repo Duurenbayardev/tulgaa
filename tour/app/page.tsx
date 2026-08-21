@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import useEmblaCarousel from "embla-carousel-react";
+import Link from "next/link";
 import Header from "../components/Header";
 import { allTours } from "./data/tours";
 
@@ -23,7 +24,7 @@ export default function Home() {
       id: 2,
       title: "Тэнгэрийн хаалга",
       subtitle: "Жанжиажи эшүүд нислэгтэй аялал",
-      image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlwWiRDES5yKwMAVscOpbWCnU0isZh-DnikTyz21-xfynhyOq60921wL0&s=10  ",
+      image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlwWiRDES5yKwMAVscOpbWCnU0isZh-DnikTyz21-xfynhyOq60921wL0&s=10",
     },
     {
       id: 3,
@@ -33,54 +34,36 @@ export default function Home() {
     },
   ];
 
-  // Get top 5 tours for recommended section
-  const recommendedTours = allTours.slice(0, 5);
+  // Get all unique destinations from tours data for popular destinations
+  const popularDestinations = useMemo(() => {
+    // Get unique countries with their best tour
+    const uniqueCountries = new Map();
 
-  // Popular destinations - using data from allTours with unique destinations
-  const popularDestinations = [
-    {
-      name: "ГОВЬ",
-      title: "ГОВЬ ЦӨЛИЙН АЯЛАЛ",
-      price: "1,200,000₮",
-      days: "10 өдөр",
-      bgGradient: "from-[#f0e8d8] to-[#d4b896]",
-    },
-    {
-      name: "АЛТАЙ",
-      title: "АЛТАЙ ТАВАН БОГД",
-      price: "1,450,000₮",
-      days: "12 өдөр",
-      bgGradient: "from-[#e8eaf0] to-[#b0bcd4]",
-    },
-    {
-      name: "ХӨВСГӨЛ",
-      title: "ХӨВСГӨЛ НУУРЫН АЯЛАЛ",
-      price: "980,000₮",
-      days: "8 өдөр",
-      bgGradient: "from-[#e8f4f0] to-[#a8d4c4]",
-    },
-    {
-      name: "ТЭНГЭР",
-      title: "ТЭНГЭРИЙН ЦЭГ",
-      price: "1,100,000₮",
-      days: "9 өдөр",
-      bgGradient: "from-[#e8e0e8] to-[#c8b8c8]",
-    },
-    {
-      name: "ОРХОН",
-      title: "ОРХОН ХҮНДИЙН АЯЛАЛ",
-      price: "760,000₮",
-      days: "6 өдөр",
-      bgGradient: "from-[#e8f0e8] to-[#b0d0b0]",
-    },
-    {
-      name: "ХАНГАЙ",
-      title: "ХАНГАЙ НУТГИЙН АЯЛАЛ",
-      price: "820,000₮",
-      days: "7 өдөр",
-      bgGradient: "from-[#e8ecf0] to-[#b0c4d4]",
-    },
-  ];
+    allTours.forEach(tour => {
+      if (!uniqueCountries.has(tour.country) ||
+        (tour.rating && tour.rating > (uniqueCountries.get(tour.country)?.rating || 0))) {
+        uniqueCountries.set(tour.country, {
+          id: tour.id,
+          destination: tour.destination,
+          title: tour.title,
+          price: tour.priceDisplay,
+          days: tour.daysDisplay,
+          bgGradient: tour.bgGradient,
+          tag: tour.tag,
+          rating: tour.rating || 4.5,
+          date: tour.date,
+          type: tour.type,
+        });
+      }
+    });
+
+    return Array.from(uniqueCountries.values()).slice(0, 6);
+  }, []);
+
+  // Get first 6 tours for recommended section
+  const recommendedTours = useMemo(() => {
+    return allTours.slice(0, 6);
+  }, []);
 
   // Embla Carousel for Recommended Travels
   const [emblaRefRecommended, emblaApiRecommended] = useEmblaCarousel({
@@ -99,8 +82,8 @@ export default function Home() {
     align: "start",
     loop: true,
     breakpoints: {
-      "(min-width: 640px)": { slidesToScroll: 2, align: "start" },
-      "(min-width: 1024px)": { slidesToScroll: 4, align: "start" },
+      "(min-width: 768px)": { slidesToScroll: 2, align: "start" },
+      "(min-width: 1024px)": { slidesToScroll: 3, align: "start" },
     },
   });
 
@@ -116,7 +99,7 @@ export default function Home() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Auto-scroll for Hero - Fade effect
+  // Auto-scroll for Hero
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentHeroIndex((prev) => (prev + 1) % heroDestinations.length);
@@ -150,13 +133,17 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [emblaApiPopular]);
 
+  // Smooth scroll to top function
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen bg-white font-sans antialiased">
       <Header currentPage="home" />
 
-      {/* Hero Section - Full Screen with Fading Background */}
+      {/* Hero Section */}
       <section className="relative w-full h-screen overflow-hidden">
-        {/* Background Image - Fading */}
         <div className="absolute inset-0 bg-[#1a2e1a]">
           {heroDestinations.map((dest, index) => (
             <div
@@ -177,7 +164,6 @@ export default function Home() {
           <div className="absolute inset-0 bg-[#1a2e1a]/10 pointer-events-none" />
         </div>
 
-        {/* Centered Content - Fading text */}
         <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-6 max-w-4xl mx-auto">
           <div className="flex items-center gap-6 mb-8">
             <div className="w-12 h-px bg-white/40" />
@@ -211,8 +197,9 @@ export default function Home() {
           </div>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center gap-4">
-            <a
+            <Link
               href="/tours"
+              onClick={scrollToTop}
               className="group flex items-center gap-3 rounded-full bg-white/10 backdrop-blur-sm border border-white/30 px-7 py-3 text-white font-light tracking-[0.1em] text-sm hover:bg-white/20 transition-all duration-300 hover:scale-105 hover:shadow-lg"
             >
               <span>Хөтөлбөр үзэх</span>
@@ -229,18 +216,17 @@ export default function Home() {
                   d="M14 5l7 7m0 0l-7 7m7-7H3"
                 />
               </svg>
-            </a>
+            </Link>
           </div>
         </div>
 
-        {/* Scroll indicator */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 animate-bounce">
           <span className="text-white/40 text-[10px] tracking-[0.2em] uppercase font-light">Доош</span>
           <div className="w-px h-12 bg-gradient-to-b from-white/40 to-transparent" />
         </div>
       </section>
 
-      {/* Recommended Travels Section - Using data from allTours */}
+      {/* Recommended Travels Section */}
       <section className="py-20 px-6 bg-white">
         <div className="max-w-7xl mx-auto">
           <div className="mb-12">
@@ -258,12 +244,13 @@ export default function Home() {
           <div className="overflow-hidden" ref={emblaRefRecommended}>
             <div className="flex -mx-3">
               {recommendedTours.map((tour) => (
-                <a
+                <Link
                   key={tour.id}
                   href={`/tours/${tour.id}`}
+                  onClick={scrollToTop}
                   className="min-w-[85%] sm:min-w-[45%] lg:min-w-[30%] px-3 flex-shrink-0 group"
                 >
-                  <div className="rounded-2xl border border-[#e8eee8] overflow-hidden hover:border-[#b8ccb8] hover:shadow-[0_8px_32px_rgba(26,58,26,0.08)] transition-all duration-300 hover:-translate-y-1">
+                  <div className="rounded-2xl border border-[#e8eee8] overflow-hidden hover:border-[#b8ccb8] hover:shadow-[0_8px_32px_rgba(26,58,26,0.08)] transition-all duration-300 hover:-translate-y-1 cursor-pointer">
                     <div className={`aspect-[4/3] bg-gradient-to-br ${tour.bgGradient} relative overflow-hidden`}>
                       <div className="absolute inset-0 flex items-center justify-center text-[#2a5a2a]/10 text-7xl font-light">
                         ✦
@@ -289,7 +276,7 @@ export default function Home() {
                         <span className="w-4 h-px bg-[#d4e0d4]" />
                       </div>
 
-                      <h3 className="text-base font-medium text-[#1a2e1a] tracking-wide leading-tight">
+                      <h3 className="text-base font-medium text-[#1a2e1a] tracking-wide leading-tight group-hover:text-[#2a5a2a] transition-colors">
                         {tour.title}
                       </h3>
 
@@ -310,26 +297,27 @@ export default function Home() {
                       </div>
                     </div>
                   </div>
-                </a>
+                </Link>
               ))}
             </div>
           </div>
 
           <div className="text-center mt-10">
-            <a
+            <Link
               href="/tours"
+              onClick={scrollToTop}
               className="inline-flex items-center gap-2 text-sm font-medium text-[#1a3a1a] tracking-[0.05em] border-b border-[#d4e0d4] hover:border-[#1a3a1a] pb-1 transition-colors"
             >
               Бүх аяллыг харах
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 8l4 4m0 0l-4 4m4-4H3" />
               </svg>
-            </a>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Popular Destinations Section - Dark Green Background */}
+      {/* Popular Destinations Section - Same cards as Recommended but dark themed */}
       <section className="py-20 px-6 bg-gradient-to-b from-[#0f2a0f] to-[#1a3a1a]">
         <div className="max-w-7xl mx-auto">
           <div className="mb-12">
@@ -340,54 +328,87 @@ export default function Home() {
               ТҮГЭЭМЭЛ АЯЛАЛ
             </h2>
             <p className="text-sm font-medium text-[#8aaa8a] mt-1">
-              Монголын хамгийн үзэсгэлэнтэй газрууд
+              Монгол, Ази, Европын хамгийн үзэсгэлэнтэй газрууд
             </p>
           </div>
 
           <div className="overflow-hidden" ref={emblaRefPopular}>
             <div className="flex -mx-3">
               {popularDestinations.map((dest) => (
-                <div
-                  key={dest.name}
-                  className="min-w-[85%] sm:min-w-[45%] lg:min-w-[22%] px-3 flex-shrink-0"
+                <Link
+                  key={dest.id}
+                  href={`/tours/${dest.id}`}
+                  onClick={scrollToTop}
+                  className="min-w-[85%] sm:min-w-[45%] lg:min-w-[30%] px-3 flex-shrink-0 group"
                 >
-                  <div className="group rounded-2xl border border-[#2a4a2a] overflow-hidden hover:border-[#4a7a4a] hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 bg-white/5 backdrop-blur-sm">
-                    <div className={`aspect-[4/3] bg-gradient-to-br ${dest.bgGradient} relative overflow-hidden opacity-90`}>
+                  <div className="rounded-2xl border border-[#2a4a2a] overflow-hidden hover:border-[#4a7a4a] hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-white/5 backdrop-blur-sm">
+                    {/* Image block - Same as recommended but darker overlay */}
+                    <div className={`aspect-[4/3] bg-gradient-to-br ${dest.bgGradient} relative overflow-hidden`}>
                       <div className="absolute inset-0 flex items-center justify-center text-[#2a5a2a]/10 text-7xl font-light">
                         ✦
                       </div>
-                      <div className="absolute top-4 left-4">
-                        <span className="text-[10px] font-medium text-[#1a3a1a]/70 tracking-wider uppercase bg-white/20 backdrop-blur-sm px-2 py-0.5 rounded">
-                          {dest.name}
+                      {/* Dark overlay for better text contrast */}
+                      <div className="absolute inset-0 bg-black/20" />
+
+                      {dest.tag && (
+                        <span className={`absolute top-4 right-4 text-[10px] font-medium tracking-wide px-3 py-1 rounded-full ${dest.tag === "Premium"
+                          ? "bg-amber-400 text-[#1a2e1a]"
+                          : "bg-white/20 backdrop-blur-sm text-white border border-white/20"
+                          }`}>
+                          {dest.tag}
                         </span>
-                      </div>
+                      )}
+                      <span className="absolute bottom-3 left-3 text-[10px] font-medium text-white/90 bg-black/40 backdrop-blur-sm px-2 py-0.5 rounded">
+                        {dest.days}
+                      </span>
                     </div>
 
+                    {/* Content - Same structure as recommended but dark themed */}
                     <div className="p-5">
-                      <h3 className="text-base font-medium text-white tracking-wide leading-tight">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-[10px] font-medium text-[#8aaa8a] tracking-wider uppercase">
+                          {dest.destination || dest.country}
+                        </span>
+                        <span className="w-4 h-px bg-[#2a4a2a]" />
+                      </div>
+
+                      <h3 className="text-base font-medium text-white tracking-wide leading-tight group-hover:text-[#aaccaa] transition-colors">
                         {dest.title}
                       </h3>
 
-                      <div className="flex items-center gap-2 mt-2 text-xs text-[#8aaa8a]">
+                      <div className="flex items-center gap-2 mt-3 text-xs text-[#8aaa8a]">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
-                        <span>{dest.days}</span>
+                        <span>{dest.date || "2026"}</span>
                       </div>
 
                       <div className="flex items-end justify-between mt-4 pt-4 border-t border-[#2a4a2a]">
                         <span className="text-lg font-medium text-[#aaccaa]">
                           {dest.price}
                         </span>
-                        <button className="group/btn text-sm font-medium text-[#8aaa8a] hover:text-white px-4 py-1.5 rounded-full border border-[#2a4a2a] hover:bg-white/10 hover:border-[#4a7a4a] transition-all duration-300">
+                        <span className="text-sm font-medium text-[#8aaa8a] hover:text-white px-4 py-1.5 rounded-full border border-[#2a4a2a] hover:bg-white/10 hover:border-[#4a7a4a] transition-all duration-300">
                           Дэлгэрэнгүй
-                        </button>
+                        </span>
                       </div>
                     </div>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
+          </div>
+
+          <div className="text-center mt-10">
+            <Link
+              href="/tours"
+              onClick={scrollToTop}
+              className="inline-flex items-center gap-2 text-sm font-medium text-[#8aaa8a] hover:text-white tracking-[0.05em] border-b border-[#2a4a2a] hover:border-[#4a7a4a] pb-1 transition-colors"
+            >
+              Бүх аяллыг харах
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+              </svg>
+            </Link>
           </div>
         </div>
       </section>
@@ -460,12 +481,13 @@ export default function Home() {
           <p className="text-sm font-medium text-[#5a6a5a] mt-2 max-w-md mx-auto">
             Бид таны хүссэн аяллыг төлөвлөж, мартагдашгүй туршлага бэлэглэе.
           </p>
-          <a
-            href="#"
+          <Link
+            href="/tours"
+            onClick={scrollToTop}
             className="inline-block mt-8 rounded-full bg-[#1a3a1a] px-10 py-3.5 text-sm font-medium text-white tracking-[0.05em] hover:bg-[#2a4a2a] transition-all shadow-sm hover:shadow-md hover:scale-105"
           >
             Аяллаа төлөвлөх
-          </a>
+          </Link>
         </div>
       </section>
 
