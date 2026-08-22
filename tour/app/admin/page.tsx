@@ -1,7 +1,7 @@
 // app/admin/page.tsx - Ultra-secure admin page with multiple protection layers
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import { allTours } from "../data/tours";
@@ -196,7 +196,7 @@ export default function AdminPage() {
                 e.preventDefault();
                 return false;
             }
-            if (e.button === 2) {
+            if (e.ctrlKey && (e.key === 'a' || e.key === 'A' || e.key === 'c' || e.key === 'C')) {
                 e.preventDefault();
                 return false;
             }
@@ -207,16 +207,8 @@ export default function AdminPage() {
             return false;
         };
 
-        const preventSelection = (e: KeyboardEvent) => {
-            if (e.ctrlKey && (e.key === 'a' || e.key === 'A' || e.key === 'c' || e.key === 'C')) {
-                e.preventDefault();
-                return false;
-            }
-        };
-
         document.addEventListener('keydown', preventDevTools);
         document.addEventListener('contextmenu', preventContextMenu);
-        document.addEventListener('keydown', preventSelection);
 
         const originalConsole = { ...console };
         const noop = () => { };
@@ -231,7 +223,6 @@ export default function AdminPage() {
         return () => {
             document.removeEventListener('keydown', preventDevTools);
             document.removeEventListener('contextmenu', preventContextMenu);
-            document.removeEventListener('keydown', preventSelection);
             if (process.env.NODE_ENV === 'production') {
                 console.log = originalConsole.log;
                 console.warn = originalConsole.warn;
@@ -289,8 +280,14 @@ export default function AdminPage() {
     }, [isLockedOut, lockoutTimer]);
 
     useEffect(() => {
-        if (window.top !== window.self) {
-            window.top.location.href = window.self.location.href;
+        if (typeof window !== 'undefined' && window.top && window.top !== window.self) {
+            try {
+                window.top.location.href = window.self.location.href;
+            } catch (e) {
+                // If we can't access top, we're likely in a sandboxed iframe
+                // Just redirect ourselves
+                window.location.href = window.self.location.href;
+            }
         }
     }, []);
 
