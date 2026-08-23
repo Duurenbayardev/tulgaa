@@ -12,33 +12,6 @@ import type { Tour } from "@/lib/types";
 const TODAY_ISO = new Date().toISOString().split("T")[0];
 const PASSENGER_STORAGE_KEY = "tulgaa_passenger_info";
 
-// Регистрийн дугаарын эхний үсэг — аймаг / дүүргийн код
-// (Улсын бүртгэлийн ерөнхий газрын албан ёсны тайлбарт үндэслэн)
-const REGION_CODES = [
-    { code: "А", name: "Архангай" },
-    { code: "Б", name: "Баян-Өлгий" },
-    { code: "В", name: "Баянхонгор" },
-    { code: "Г", name: "Булган" },
-    { code: "Д", name: "Говь-Алтай" },
-    { code: "Е", name: "Дорноговь" },
-    { code: "Ж", name: "Дорнод" },
-    { code: "З", name: "Дундговь" },
-    { code: "И", name: "Завхан" },
-    { code: "Й", name: "Өвөрхангай" },
-    { code: "К", name: "Өмнөговь" },
-    { code: "Л", name: "Сүхбаатар" },
-    { code: "М", name: "Сэлэнгэ" },
-    { code: "Н", name: "Төв" },
-    { code: "О", name: "Увс" },
-    { code: "П", name: "Ховд" },
-    { code: "Р", name: "Хөвсгөл" },
-    { code: "С", name: "Хэнтий" },
-    { code: "Т", name: "Дархан-Уул" },
-    { code: "Ф", name: "Орхон" },
-    { code: "Х", name: "Говьсүмбэр" },
-    { code: "У", name: "Улаанбаатар хот" },
-];
-
 export default function TourDetailPage() {
     const params = useParams();
     const tourId = parseInt(params.id as string);
@@ -214,22 +187,6 @@ export default function TourDetailPage() {
         notFound();
     }
 
-    // Регистрийн дугаарыг бүтэц хэсгүүдэд задлах: [аймаг үсэг][сум үсэг][8 орон]
-    const regMatch = passengerInfo.registerNumber.match(/^([А-ЯЁӨҮ])?([А-ЯЁӨҮ])?(\d*)$/u);
-    const regLetter1 = regMatch?.[1] ?? "";
-    const regLetter2 = regMatch?.[2] ?? "";
-    const regDigits = regMatch?.[3] ?? "";
-
-    const setRegPart = (part: 1 | 2 | 3, value: string) => {
-        let v = value;
-        if (part === 2) v = v.replace(/[^А-ЯЁӨҮа-яёөү]/gu, "").toUpperCase().slice(0, 1);
-        if (part === 3) v = v.replace(/\D/g, "").slice(0, 8);
-        setPField(
-            "registerNumber",
-            `${part === 1 ? v : regLetter1}${part === 2 ? v : regLetter2}${part === 3 ? v : regDigits}`
-        );
-    };
-
     const validatePassenger = () => {
         const errs: Record<string, string> = {};
         const nameRe = /^[\p{L}][\p{L}\s'-]+$/u;
@@ -242,8 +199,7 @@ export default function TourDetailPage() {
         else if (!/^(\+?976)?\d{8}$/.test(phone)) errs.phone = "8 оронтой дугаар оруулна уу (жишээ: 99887766)";
         if (!passengerInfo.email.trim()) errs.email = "И-мэйл хаягаа оруулна уу";
         else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(passengerInfo.email.trim())) errs.email = "Хүчинтэй и-мэйл хаяг оруулна уу";
-        if (!passengerInfo.registerNumber.trim()) errs.registerNumber = "Регистрийн дугаараа оруулна уу";
-        else if (!/^[А-ЯЁӨҮ]{2}\d{8}$/u.test(passengerInfo.registerNumber.trim())) errs.registerNumber = "Формат буруу — аймаг/дүүргийн үсэг, сум/хорооны үсэг сонгож, 8 оронтой тоог бичнэ үү";
+        if (passengerInfo.registerNumber.trim() && !/^[А-ЯЁӨҮ]{2}\d{8}$/u.test(passengerInfo.registerNumber.trim())) errs.registerNumber = "Формат буруу — жишээ: УБ12345678";
         if (!passengerInfo.birthDate) errs.birthDate = "Төрсөн огноогоо оруулна уу";
         else {
             const bd = new Date(passengerInfo.birthDate);
@@ -894,40 +850,15 @@ export default function TourDetailPage() {
                                             {pErr("email")}
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Регистрийн дугаар <span className="text-[#e74c3c]">*</span></label>
-                                            <div className="flex gap-2">
-                                                <select
-                                                    value={regLetter1}
-                                                    onChange={(e) => setRegPart(1, e.target.value)}
-                                    title="Төрсэн аймаг / дүүргийн код"
-                                                    className={`${passengerInputCls("registerNumber")} w-24 flex-shrink-0 appearance-none`}
-                                                >
-                                                    <option value="">—</option>
-                                                    {REGION_CODES.map((r) => (
-                                                        <option key={r.code} value={r.code}>{r.code} · {r.name}</option>
-                                                    ))}
-                                                </select>
-                                                <input
-                                                    type="text"
-                                                    required
-                                                    maxLength={1}
-                                                    value={regLetter2}
-                                                    onChange={(e) => setRegPart(2, e.target.value)}
-                                                    title="Сум / хорооны код"
-                                                    placeholder="С"
-                                                    className="w-12 flex-shrink-0 px-0 py-2.5 text-center text-[#014f86] placeholder:text-[#2a6f97] border border-[#dbeaf5] rounded-xl focus:outline-none focus:border-[#014f86] focus:ring-2 focus:ring-[#014f86]/10 transition-all bg-white"
-                                                />
-                                                <input
-                                                    type="text"
-                                                    inputMode="numeric"
-                                                    required
-                                                    value={regDigits}
-                                                    onChange={(e) => setRegPart(3, e.target.value)}
-                                                    placeholder="12345678"
-                                                    className="flex-1 min-w-0 px-3 py-2.5 text-[#014f86] placeholder:text-[#2a6f97] border border-[#dbeaf5] rounded-xl focus:outline-none focus:border-[#014f86] focus:ring-2 focus:ring-[#014f86]/10 transition-all bg-white"
-                                                />
-                                            </div>
-                                            {pErr("registerNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Аймаг/дүүрэг сонгож, сум/хорооны үсэг + төрсөн огнооны 8 орон</p>}
+                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Регистрийн дугаар</label>
+                                            <input
+                                                type="text"
+                                                value={passengerInfo.registerNumber}
+                                                onChange={(e) => setPField("registerNumber", e.target.value)}
+                                                placeholder="УБ12345678"
+                                                className={passengerInputCls("registerNumber")}
+                                            />
+                                            {pErr("registerNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш — жишээ: УБ12345678</p>}
                                         </div>
                                         <div>
                                             <label className="block text-sm font-semibold text-[#014f86] mb-1">Төрсөн огноо <span className="text-[#e74c3c]">*</span></label>
