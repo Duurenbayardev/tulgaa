@@ -162,7 +162,6 @@ export default function ContactPage() {
                             </a>
                         </div>
                     </div>
-//yo this is soo good
                     {/* Contact Form */}
                     <div className="bg-white rounded-2xl border border-[#dbeaf5] p-6 sm:p-8 max-w-3xl shadow-sm">
                         <div className="flex items-center gap-3 mb-6">

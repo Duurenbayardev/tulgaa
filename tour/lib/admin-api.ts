@@ -4,15 +4,30 @@ const CODE_KEY = "tulgatour_admin_code";
 
 export function getStoredAdminCode(): string | null {
   if (typeof window === "undefined") return null;
-  return sessionStorage.getItem(CODE_KEY);
+  // Migrate legacy sessionStorage value so old sessions survive the upgrade.
+  const legacy = sessionStorage.getItem(CODE_KEY);
+  if (legacy) {
+    sessionStorage.removeItem(CODE_KEY);
+    localStorage.setItem(CODE_KEY, legacy);
+    return legacy;
+  }
+  return localStorage.getItem(CODE_KEY);
 }
 
 export function storeAdminCode(code: string): void {
-  sessionStorage.setItem(CODE_KEY, code);
+  localStorage.setItem(CODE_KEY, code);
 }
 
 export function clearAdminCode(): void {
+  localStorage.removeItem(CODE_KEY);
   sessionStorage.removeItem(CODE_KEY);
+}
+
+export class AdminAuthError extends Error {
+  constructor() {
+    super("Нэвтрэх код буруу эсвэл сесс дууссан. Дахин нэвтэрнэ үү.");
+    this.name = "AdminAuthError";
+  }
 }
 
 // Fetch wrapper that attaches the stored admin code to every
@@ -31,7 +46,7 @@ export async function adminFetch<T>(url: string, init?: RequestInit): Promise<T>
 
   if (res.status === 401) {
     clearAdminCode();
-    throw new Error("Нэвтрэх код буруу эсвэл сесс дууссан. Дахин нэвтэрнэ үү.");
+    throw new AdminAuthError();
   }
 
   const data = await res.json().catch(() => null);

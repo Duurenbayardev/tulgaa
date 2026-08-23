@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Header from "@/components/Header";
 import type { Tour } from "@/lib/types";
-import { adminFetch } from "@/lib/admin-api";
+import { adminFetch, AdminAuthError } from "@/lib/admin-api";
 
 const MONTHS = [
     "Нэгдүгээр сар",
@@ -82,6 +82,12 @@ function isoToWeekday(iso: string): string {
     const d = new Date(iso + "T00:00:00");
     if (isNaN(d.getTime())) return "";
     return WEEKDAYS[d.getDay()];
+}
+
+function isoToMonth(iso: string): string {
+    const d = new Date(iso + "T00:00:00");
+    if (isNaN(d.getTime())) return "";
+    return MONTHS[d.getMonth()];
 }
 
 function departureToIso(label: string): string {
@@ -162,6 +168,10 @@ export default function EditTourPage() {
             })
             .catch((err) => {
                 if (!cancelled) {
+                    if (err instanceof AdminAuthError) {
+                        router.push("/admin");
+                        return;
+                    }
                     setLoadError(err instanceof Error ? err.message : "Ачаалахад алдаа гарлаа");
                 }
             })
@@ -278,7 +288,7 @@ export default function EditTourPage() {
         if (!tour.title.trim()) errs.title = "Аяллын нэр заавал шаардлагатай";
         if (!tour.destination.trim()) errs.destination = "Газрын нэр заавал шаардлагатай";
         if (!tour.country.trim()) errs.country = "Улс заавал шаардлагатай";
-        if (!tour.month) errs.month = "Сар сонгоно уу";
+        if (!range.from) errs.month = "Эхлэх огноог сонгоно уу";
         if (!(tour.price > 0)) errs.price = "Үнэ 0-иас их байх ёстой";
         if (!(tour.days >= 1)) errs.days = "Хоног 1-ээс багагүй байх ёстой";
         const imgs = tour.images.filter((img) => img.trim() !== "");
@@ -303,6 +313,7 @@ export default function EditTourPage() {
         try {
             const toSave: Tour = {
                 ...tour,
+                month: isoToMonth(range.from) || tour.month,
                 priceDisplay:
                     tour.price.toLocaleString() + "₮",
                 childPrice:
@@ -337,6 +348,10 @@ export default function EditTourPage() {
 
             router.push("/admin");
         } catch (err) {
+            if (err instanceof AdminAuthError) {
+                router.push("/admin");
+                return;
+            }
             alert(`Хадгалахад алдаа гарлаа: ${err instanceof Error ? err.message : "Дахин оролдоно уу"}`);
         } finally {
             setSaving(false);
@@ -590,29 +605,16 @@ export default function EditTourPage() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-[#014f86] mb-1">Явах сар *</label>
-                                    <select
-                                        value={tour.month}
-                                        onChange={(e) => updateField("month", e.target.value)}
-                                        className={baseInput(errors.month)}
-                                    >
-                                        <option value="">— Сонгох —</option>
-                                        {MONTHS.map((m) => (
-                                            <option key={m} value={m}>{m}</option>
-                                        ))}
-                                    </select>
-                                    {errText(errors.month)}
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-[#014f86] mb-1">Эхлэх огноо (карт)</label>
+                                    <label className="block text-sm font-medium text-[#014f86] mb-1">Эхлэх огноо (карт) *</label>
                                     <input
                                         type="date"
                                         value={range.from}
                                         onChange={(e) => setRange({ ...range, from: e.target.value })}
-                                        className={baseInput()}
+                                        className={baseInput(errors.month)}
                                     />
+                                    {errText(errors.month)}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-[#014f86] mb-1">Дуусах огноо (карт)</label>

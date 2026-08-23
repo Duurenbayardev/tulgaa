@@ -26,7 +26,7 @@ export default function AdminPage() {
 
     // Layer 2: Session Timeout
     const [lastActivity, setLastActivity] = useState(Date.now());
-    const SESSION_TIMEOUT = 900000; // 15 minutes
+    const SESSION_TIMEOUT = 8 * 60 * 60 * 1000; // 8 hours of inactivity
     const [sessionWarning, setSessionWarning] = useState(false);
 
     // Layer 3: Brute Force Protection

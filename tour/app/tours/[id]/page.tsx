@@ -12,6 +12,33 @@ import type { Tour } from "@/lib/types";
 const TODAY_ISO = new Date().toISOString().split("T")[0];
 const PASSENGER_STORAGE_KEY = "tulgaa_passenger_info";
 
+// Регистрийн дугаарын эхний үсэг — аймаг / дүүргийн код
+// (Улсын бүртгэлийн ерөнхий газрын албан ёсны тайлбарт үндэслэн)
+const REGION_CODES = [
+    { code: "А", name: "Архангай" },
+    { code: "Б", name: "Баян-Өлгий" },
+    { code: "В", name: "Баянхонгор" },
+    { code: "Г", name: "Булган" },
+    { code: "Д", name: "Говь-Алтай" },
+    { code: "Е", name: "Дорноговь" },
+    { code: "Ж", name: "Дорнод" },
+    { code: "З", name: "Дундговь" },
+    { code: "И", name: "Завхан" },
+    { code: "Й", name: "Өвөрхангай" },
+    { code: "К", name: "Өмнөговь" },
+    { code: "Л", name: "Сүхбаатар" },
+    { code: "М", name: "Сэлэнгэ" },
+    { code: "Н", name: "Төв" },
+    { code: "О", name: "Увс" },
+    { code: "П", name: "Ховд" },
+    { code: "Р", name: "Хөвсгөл" },
+    { code: "С", name: "Хэнтий" },
+    { code: "Т", name: "Дархан-Уул" },
+    { code: "Ф", name: "Орхон" },
+    { code: "Х", name: "Говьсүмбэр" },
+    { code: "У", name: "Улаанбаатар хот" },
+];
+
 export default function TourDetailPage() {
     const params = useParams();
     const tourId = parseInt(params.id as string);
@@ -187,6 +214,22 @@ export default function TourDetailPage() {
         notFound();
     }
 
+    // Регистрийн дугаарыг бүтэц хэсгүүдэд задлах: [аймаг үсэг][сум үсэг][8 орон]
+    const regMatch = passengerInfo.registerNumber.match(/^([А-ЯЁӨҮ])?([А-ЯЁӨҮ])?(\d*)$/u);
+    const regLetter1 = regMatch?.[1] ?? "";
+    const regLetter2 = regMatch?.[2] ?? "";
+    const regDigits = regMatch?.[3] ?? "";
+
+    const setRegPart = (part: 1 | 2 | 3, value: string) => {
+        let v = value;
+        if (part === 2) v = v.replace(/[^А-ЯЁӨҮа-яёөү]/gu, "").toUpperCase().slice(0, 1);
+        if (part === 3) v = v.replace(/\D/g, "").slice(0, 8);
+        setPField(
+            "registerNumber",
+            `${part === 1 ? v : regLetter1}${part === 2 ? v : regLetter2}${part === 3 ? v : regDigits}`
+        );
+    };
+
     const validatePassenger = () => {
         const errs: Record<string, string> = {};
         const nameRe = /^[\p{L}][\p{L}\s'-]+$/u;
@@ -200,7 +243,7 @@ export default function TourDetailPage() {
         if (!passengerInfo.email.trim()) errs.email = "И-мэйл хаягаа оруулна уу";
         else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(passengerInfo.email.trim())) errs.email = "Хүчинтэй и-мэйл хаяг оруулна уу";
         if (!passengerInfo.registerNumber.trim()) errs.registerNumber = "Регистрийн дугаараа оруулна уу";
-        else if (!/^[А-ЯЁӨҮ]{2}\d{8}$/u.test(passengerInfo.registerNumber.trim())) errs.registerNumber = "Формат буруу — 2 кирилл үсэг + 8 орон (жишээ: YБ12345678)";
+        else if (!/^[А-ЯЁӨҮ]{2}\d{8}$/u.test(passengerInfo.registerNumber.trim())) errs.registerNumber = "Формат буруу — аймаг/дүүргийн үсэг, сум/хорооны үсэг сонгож, 8 оронтой тоог бичнэ үү";
         if (!passengerInfo.birthDate) errs.birthDate = "Төрсөн огноогоо оруулна уу";
         else {
             const bd = new Date(passengerInfo.birthDate);
@@ -208,10 +251,8 @@ export default function TourDetailPage() {
             else if (bd > new Date()) errs.birthDate = "Төрсөн огноо ирээдүй байх боломжгүй";
             else if (bd < new Date(1900, 0, 1)) errs.birthDate = "Төрсөн огноо буруу байна";
         }
-        if (!passengerInfo.passportNumber.trim()) errs.passportNumber = "Паспортын дугаараа оруулна уу";
-        else if (!/^[A-Z0-9]{6,12}$/i.test(passengerInfo.passportNumber.trim())) errs.passportNumber = "6-12 латин үсэг/тоо (жишээ: AA1234567)";
-        if (!passengerInfo.passportExpiry) errs.passportExpiry = "Паспортын дуусах огноог оруулна уу";
-        else {
+        if (passengerInfo.passportNumber.trim() && !/^[A-Z0-9]{6,12}$/i.test(passengerInfo.passportNumber.trim())) errs.passportNumber = "6-12 латин үсэг/тоо (жишээ: AA1234567)";
+        if (passengerInfo.passportExpiry) {
             const exp = new Date(passengerInfo.passportExpiry);
             const minExpiry = new Date();
             minExpiry.setMonth(minExpiry.getMonth() + 6);
@@ -640,15 +681,20 @@ export default function TourDetailPage() {
                                             </div>
                                         </div>
                                         <div className="flex gap-2 flex-shrink-0">
-                                            <button className="p-2 rounded-full border border-[#dbeaf5] hover:border-[#014f86] hover:bg-[#f2f8fc] transition-colors">
-                                                <svg className="w-5 h-5 text-[#014f86]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684 3 3 0 00-5.368 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                                                </svg>
-                                            </button>
-                                            <button className="p-2 rounded-full border border-[#dbeaf5] hover:border-[#014f86] hover:bg-[#f2f8fc] transition-colors">
-                                                <svg className="w-5 h-5 text-[#014f86]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                                                </svg>
+                                            <button
+                                                onClick={() => copyToClipboard(window.location.href, "share")}
+                                                title={copiedField === "share" ? "Холбоос хуулагдлаа" : "Холбоос хуулах"}
+                                                className="p-2 rounded-full border border-[#dbeaf5] hover:border-[#014f86] hover:bg-[#f2f8fc] transition-colors"
+                                            >
+                                                {copiedField === "share" ? (
+                                                    <svg className="w-5 h-5 text-[#014f86]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                ) : (
+                                                    <svg className="w-5 h-5 text-[#014f86]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684 3 3 0 00-5.368 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                                    </svg>
+                                                )}
                                             </button>
                                         </div>
                                     </div>
@@ -815,7 +861,7 @@ export default function TourDetailPage() {
                                 <div>
                                     <div className="mb-6">
                                         <h2 className="text-2xl font-bold text-[#014f86]">Зорчигчийн мэдээлэл</h2>
-                                        <p className="text-sm text-[#2c7da0] mt-1">Аяллын мэдээлэл, билет авах хүний мэдээллийг бөглөнө үү. (Бүх талбар заавал бөглөнө)</p>
+                                        <p className="text-sm text-[#2c7da0] mt-1">Аяллын мэдээлэл, билет авах хүний мэдээллийг бөглөнө үү. (Од *-той талбарууд заавал бөглөнө)</p>
                                         <p className="text-[11px] text-[#2a6f97] mt-1">Мэдээлэл энэ төхөөрөмждөө автоматаар хадгалагдаж, дараагийн захиалгад ашиглагдана.</p>
                                     </div>
                                     {Object.keys(passengerErrors).length > 0 && (
@@ -849,8 +895,39 @@ export default function TourDetailPage() {
                                         </div>
                                         <div>
                                             <label className="block text-sm font-semibold text-[#014f86] mb-1">Регистрийн дугаар <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="text" required maxLength={10} value={passengerInfo.registerNumber} onChange={(e) => setPField("registerNumber", e.target.value)} placeholder="YБ12345678" className={passengerInputCls("registerNumber")} />
-                                            {pErr("registerNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Жишээ: YБ12345678</p>}
+                                            <div className="flex gap-2">
+                                                <select
+                                                    value={regLetter1}
+                                                    onChange={(e) => setRegPart(1, e.target.value)}
+                                    title="Төрсэн аймаг / дүүргийн код"
+                                                    className={`${passengerInputCls("registerNumber")} w-24 flex-shrink-0 appearance-none`}
+                                                >
+                                                    <option value="">—</option>
+                                                    {REGION_CODES.map((r) => (
+                                                        <option key={r.code} value={r.code}>{r.code} · {r.name}</option>
+                                                    ))}
+                                                </select>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    maxLength={1}
+                                                    value={regLetter2}
+                                                    onChange={(e) => setRegPart(2, e.target.value)}
+                                                    title="Сум / хорооны код"
+                                                    placeholder="С"
+                                                    className="w-12 flex-shrink-0 px-0 py-2.5 text-center text-[#014f86] placeholder:text-[#2a6f97] border border-[#dbeaf5] rounded-xl focus:outline-none focus:border-[#014f86] focus:ring-2 focus:ring-[#014f86]/10 transition-all bg-white"
+                                                />
+                                                <input
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    required
+                                                    value={regDigits}
+                                                    onChange={(e) => setRegPart(3, e.target.value)}
+                                                    placeholder="12345678"
+                                                    className="flex-1 min-w-0 px-3 py-2.5 text-[#014f86] placeholder:text-[#2a6f97] border border-[#dbeaf5] rounded-xl focus:outline-none focus:border-[#014f86] focus:ring-2 focus:ring-[#014f86]/10 transition-all bg-white"
+                                                />
+                                            </div>
+                                            {pErr("registerNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Аймаг/дүүрэг сонгож, сум/хорооны үсэг + төрсөн огнооны 8 орон</p>}
                                         </div>
                                         <div>
                                             <label className="block text-sm font-semibold text-[#014f86] mb-1">Төрсөн огноо <span className="text-[#e74c3c]">*</span></label>
@@ -858,14 +935,14 @@ export default function TourDetailPage() {
                                             {pErr("birthDate")}
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспортын дугаар <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="text" required value={passengerInfo.passportNumber} onChange={(e) => setPField("passportNumber", e.target.value)} placeholder="AA1234567" className={passengerInputCls("passportNumber")} />
-                                            {pErr("passportNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Латин үсэг, тоо — 6-12 тэмдэгт</p>}
+                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспортын дугаар</label>
+                                            <input type="text" value={passengerInfo.passportNumber} onChange={(e) => setPField("passportNumber", e.target.value)} placeholder="AA1234567" className={passengerInputCls("passportNumber")} />
+                                            {pErr("passportNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш — Латин үсэг, тоо 6-12 тэмдэгт</p>}
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспорт дуусах огноо <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="date" required value={passengerInfo.passportExpiry} onChange={(e) => setPField("passportExpiry", e.target.value)} className={passengerInputCls("passportExpiry")} />
-                                            {pErr("passportExpiry") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Аяллын дараа дор хаяж 6 сар хүчинтэй байх ёстой</p>}
+                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспорт дуусах огноо</label>
+                                            <input type="date" value={passengerInfo.passportExpiry} onChange={(e) => setPField("passportExpiry", e.target.value)} className={passengerInputCls("passportExpiry")} />
+                                            {pErr("passportExpiry") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш</p>}
                                         </div>
                                     </div>
                                     <div className="mt-4 border-2 border-dashed border-[#dbeaf5] rounded-xl p-6 text-center hover:border-[#014f86] transition-colors bg-[#f7fbfd]">

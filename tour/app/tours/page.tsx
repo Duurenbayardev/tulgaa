@@ -18,6 +18,7 @@ export default function ToursPage() {
     const [activeCategory, setActiveCategory] = useState("Бүгд");
     const [activeSubCategory, setActiveSubCategory] = useState("");
     const [activeNestedCategory, setActiveNestedCategory] = useState("");
+    const [sortBy, setSortBy] = useState("recent");
     const [expandedCategories, setExpandedCategories] = useState<string[]>(["Бүгд"]);
     const [tours, setTours] = useState<Tour[]>([]);
     const [loading, setLoading] = useState(true);
@@ -134,6 +135,20 @@ export default function ToursPage() {
                 matchesCountry && matchesDuration && matchesPrice;
         });
     }, [tours, searchQuery, activeCategory, activeSubCategory, activeNestedCategory, selectedMonth, selectedCountry, duration, price]);
+
+    // Sort tours based on selected order
+    const sortedTours = useMemo(() => {
+        const result = [...filteredTours];
+        if (sortBy === "price-asc") {
+            result.sort((a, b) => a.price - b.price);
+        } else if (sortBy === "price-desc") {
+            result.sort((a, b) => b.price - a.price);
+        } else {
+            // "Сүүлд нэмсэн" — newest first by id
+            result.sort((a, b) => b.id - a.id);
+        }
+        return result;
+    }, [filteredTours, sortBy]);
 
     // Format price for display
     const formatPrice = (value: number) => {
@@ -399,10 +414,14 @@ export default function ToursPage() {
                                 <p className="text-sm font-normal text-[#2c7da0] tracking-wide">{filteredTours.length} аялал олдлоо</p>
                                 <div className="flex items-center gap-2 text-sm text-[#2c7da0] font-normal tracking-wide">
                                     <span>Эрэмбэлэх:</span>
-                                    <select className="bg-transparent border-none focus:outline-none font-medium text-[#014f86] text-sm">
-                                        <option>Сүүлд нэмсэн</option>
-                                        <option>Үнээр өсөх</option>
-                                        <option>Үнээр буурах</option>
+                                    <select
+                                        value={sortBy}
+                                        onChange={(e) => setSortBy(e.target.value)}
+                                        className="bg-transparent border-none focus:outline-none font-medium text-[#014f86] text-sm cursor-pointer"
+                                    >
+                                        <option value="recent">Сүүлд нэмсэн</option>
+                                        <option value="price-asc">Үнээр өсөх</option>
+                                        <option value="price-desc">Үнээр буурах</option>
                                     </select>
                                 </div>
                             </div>
@@ -429,7 +448,7 @@ export default function ToursPage() {
                             ) : (
                             <>
                             <div className="space-y-4">
-                                {filteredTours.map((tour) => (
+                                {sortedTours.map((tour) => (
                                     <Link
                                         key={tour.id}
                                         href={`/tours/${tour.id}`}

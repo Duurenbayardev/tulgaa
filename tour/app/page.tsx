@@ -217,8 +217,8 @@ export default function Home() {
               />
             </div>
           ))}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#014f86]/40 via-[#014f86]/20 to-[#014f86]/70 pointer-events-none" />
-          <div className="absolute inset-0 bg-[#014f86]/10 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#014f86]/20 via-[#014f86]/5 to-[#014f86]/45 pointer-events-none" />
+          <div className="absolute inset-0 bg-[#014f86]/5 pointer-events-none" />
         </div>
 
         <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-6 max-w-4xl mx-auto">
