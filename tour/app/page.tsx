@@ -37,6 +37,11 @@ export default function Home() {
   const [toursLoading, setToursLoading] = useState(true);
   const [toursError, setToursError] = useState<string | null>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [imageLoad, setImageLoad] = useState({ key: "", settled: 0 });
+  const [imagesTimedOut, setImagesTimedOut] = useState(false);
+  const [isAppReady, setIsAppReady] = useState(false);
+  const [isLoaderRemoved, setIsLoaderRemoved] = useState(false);
 
   // Hero slides: admin-picked tours first, then any remaining tours,
   // and finally the built-in defaults when no tours exist at all.
@@ -96,6 +101,52 @@ export default function Home() {
     return tours.slice(0, 6);
   }, [tours]);
 
+  // Unique hero image URLs that the intro overlay waits on.
+  const heroImageUrls = useMemo(
+    () =>
+      Array.from(new Set(heroDestinations.map((d) => d.image))).filter(
+        Boolean
+      ),
+    [heroDestinations]
+  );
+  const heroImagesKey = useMemo(() => heroImageUrls.join("\n"), [heroImageUrls]);
+  const settledImageCount =
+    imageLoad.key === heroImagesKey ? imageLoad.settled : 0;
+  const heroImagesReady =
+    heroImageUrls.length === 0 ||
+    imagesTimedOut ||
+    settledImageCount >= heroImageUrls.length;
+  const loadProgress =
+    heroImageUrls.length === 0
+      ? 100
+      : Math.min(
+          100,
+          Math.round((settledImageCount / heroImageUrls.length) * 100)
+        );
+
+  // Preload the hero images so the intro overlay slides away only
+  // once everything on the page is actually visible.
+  useEffect(() => {
+    let cancelled = false;
+    let settled = 0;
+    // Safety net: never hold the page hostage to a hung request.
+    const fallback = setTimeout(() => setImagesTimedOut(true), 10000);
+    heroImageUrls.forEach((url) => {
+      const img = new window.Image();
+      img.onload = img.onerror = () => {
+        if (cancelled) return;
+        settled += 1;
+        setImageLoad({ key: heroImagesKey, settled });
+        if (settled === heroImageUrls.length) clearTimeout(fallback);
+      };
+      img.src = url;
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(fallback);
+    };
+  }, [heroImageUrls, heroImagesKey]);
+
   // Load tours + settings from Supabase
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -116,11 +167,32 @@ export default function Home() {
       .then((s) => {
         if (!cancelled) setSettings(s);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setSettingsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // Slide the overlay up once data and hero images have finished loading.
+  useEffect(() => {
+    const dataReady =
+      !isSupabaseConfigured || (!toursLoading && !settingsLoading);
+    if (!dataReady || !heroImagesReady || isAppReady) return;
+    const t = setTimeout(() => setIsAppReady(true), 400);
+    return () => clearTimeout(t);
+  }, [heroImagesReady, isAppReady, settingsLoading, toursLoading]);
+
+  // Lock scrolling under the overlay, then drop it from the DOM
+  // after the slide-up transition finishes.
+  useEffect(() => {
+    document.body.style.overflow = isAppReady ? "" : "hidden";
+    if (!isAppReady) return;
+    const t = setTimeout(() => setIsLoaderRemoved(true), 1100);
+    return () => clearTimeout(t);
+  }, [isAppReady]);
 
   // Embla Carousel for Recommended Travels
   const [emblaRefRecommended, emblaApiRecommended] = useEmblaCarousel({
@@ -197,6 +269,34 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-white font-sans antialiased">
+      {/* Intro overlay — slides up once everything is loaded */}
+      {!isLoaderRemoved && (
+        <div
+          aria-hidden={isAppReady}
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#013a63] transition-transform duration-1000 ease-in-out ${
+            isAppReady ? "-translate-y-full" : "translate-y-0"
+          }`}
+        >
+          <div className="flex items-center gap-6 mb-8">
+            <div className="w-12 h-px bg-white/40" />
+            <div className="w-2 h-2 rounded-full bg-white/40" />
+            <div className="w-12 h-px bg-white/40" />
+          </div>
+          <p className="text-white text-2xl sm:text-3xl font-light tracking-[0.35em] uppercase">
+            Тулга Тoур
+          </p>
+          <div className="mt-10 w-48 h-px bg-white/15 overflow-hidden">
+            <div
+              className="h-full bg-white/80 transition-all duration-500 ease-out"
+              style={{ width: `${loadProgress}%` }}
+            />
+          </div>
+          <span className="mt-4 text-white/50 text-xs tracking-[0.25em] tabular-nums">
+            {loadProgress}%
+          </span>
+        </div>
+      )}
+
       <Header currentPage="home" />
 
       {/* Hero Section */}
