@@ -1,13 +1,14 @@
 // app/admin/edit/[id]/page.tsx
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import Header from "@/components/Header";
 import type { Tour } from "@/lib/types";
-import { adminFetch, AdminAuthError } from "@/lib/admin-api";
+import { adminFetch, AdminAuthError, getStoredAdminCode } from "@/lib/admin-api";
+import { compressImage, formatFileSize, type CompressedImage } from "@/lib/compress-image";
 
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false, loading: () => <div className="h-40 bg-[#f7fbfd] border border-[#dbeaf5] rounded-xl animate-pulse" /> });
 
@@ -152,6 +153,9 @@ export default function EditTourPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [imageMeta, setImageMeta] = useState<(CompressedImage | null)[]>([]);
+    const [uploading, setUploading] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Load tour data
     useEffect(() => {
@@ -161,6 +165,7 @@ export default function EditTourPage() {
             .then((res) => {
                 if (cancelled) return;
                 setTour(res.tour);
+                setImageMeta(res.tour.images.map(() => null));
                 setDepartures(
                     res.tour.departureDates.map((d) => ({
                         iso: departureToIso(d.date),
@@ -285,6 +290,68 @@ export default function EditTourPage() {
             setTour({ ...tour, additionalInfo: [...DEFAULT_ADDITIONAL_INFO] });
         }
     };
+
+    const processFiles = useCallback(async (files: FileList | File[]) => {
+        if (!tour) return;
+        const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
+        if (imageFiles.length === 0) return;
+
+        setUploading(true);
+
+        const startIdx = tour.images.length;
+        const newImages = [...tour.images, ...imageFiles.map(() => "")];
+        const newMeta = [...imageMeta, ...imageFiles.map(() => null as CompressedImage | null)];
+        updateField("images", newImages);
+        setImageMeta(newMeta);
+
+        for (let i = 0; i < imageFiles.length; i++) {
+            const file = imageFiles[i];
+            try {
+                const compressed = await compressImage(file);
+                const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+                const uploadFile = new File([compressed.blob], `tour.${ext}`, { type: "image/jpeg" });
+
+                const code = getStoredAdminCode();
+                const formData = new FormData();
+                formData.append("file", uploadFile);
+
+                const res = await fetch("/api/admin/upload", {
+                    method: "POST",
+                    headers: code ? { "x-admin-code": code } : {},
+                    body: formData,
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => null);
+                    throw new Error(err?.error || `Upload failed (${res.status})`);
+                }
+
+                const { url } = await res.json();
+                const idx = startIdx + i;
+                setTour((prev) => {
+                    if (!prev) return prev;
+                    const imgs = [...prev.images];
+                    imgs[idx] = url;
+                    return { ...prev, images: imgs };
+                });
+                setImageMeta((prev) => {
+                    const m = [...prev];
+                    m[idx] = compressed;
+                    return m;
+                });
+            } catch (err) {
+                alert(`Зураг ачаалахад алдаа гарлаа: ${err instanceof Error ? err.message : "Дахин оролдоно уу"}`);
+                const idx = startIdx + i;
+                setTour((prev) => {
+                    if (!prev) return prev;
+                    return { ...prev, images: prev.images.filter((_, j) => j !== idx) };
+                });
+                setImageMeta((prev) => prev.filter((_, j) => j !== idx));
+            }
+        }
+
+        setUploading(false);
+    }, [tour, imageMeta, updateField]);
 
     const validate = (): Record<string, string> => {
         const errs: Record<string, string> = {};
@@ -668,46 +735,91 @@ export default function EditTourPage() {
 
                         {/* 3. Images */}
                         <div className="bg-white rounded-2xl border border-[#dbeaf5] p-6 shadow-sm">
-                            {sectionHeader(3, "Зургууд", "Эхний зураг нүүр зураг болно (URL)")}
-                            {tour.images.map((img, index) => (
-                                <div key={index} className="flex items-start gap-3 mb-3">
-                                    <div className="flex-shrink-0 w-20 h-14 rounded-lg border border-[#dbeaf5] bg-[#f2f8fc] overflow-hidden">
-                                        {img.trim() !== "" && (
-                                            <div
-                                                className="w-full h-full bg-cover bg-center"
-                                                style={{ backgroundImage: `url(${img})` }}
-                                            />
-                                        )}
-                                    </div>
-                                    <div className="flex-1">
-                                        <input
-                                            type="url"
-                                            value={img}
-                                            onChange={(e) => {
-                                                const newImages = [...tour.images];
-                                                newImages[index] = e.target.value;
-                                                updateField("images", newImages);
-                                            }}
-                                            className={baseInput(index === 0 ? errors.images : undefined)}
-                                            placeholder="https://..."
-                                        />
-                                        {index === 0 && errText(errors.images)}
-                                    </div>
-                                    <button
-                                        onClick={() => updateField("images", tour.images.length > 1 ? tour.images.filter((_, i) => i !== index) : [""])}
-                                        className="mt-1 text-[#e74c3c] hover:text-[#c0392b] text-lg font-medium px-2"
-                                        title="Зураг устгах"
-                                    >
-                                        ×
-                                    </button>
-                                </div>
-                            ))}
-                            <button
-                                onClick={() => updateField("images", [...tour.images, ""])}
-                                className="text-sm text-[#2a6f97] hover:text-[#014f86] font-medium mt-1"
+                            {sectionHeader(3, "Зургууд", "Зураг сонгоод шахагдана (JPEG ~80%). Эхний зураг нүүр зураг болно.")}
+
+                            {/* Drop zone */}
+                            <div
+                                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                                onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); processFiles(e.dataTransfer.files); }}
+                                onClick={() => fileInputRef.current?.click()}
+                                className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+                                    uploading
+                                        ? "border-[#a8d4f0] bg-[#f0f8ff]"
+                                        : "border-[#dbeaf5] bg-[#f7fbfd] hover:border-[#2a6f97] hover:bg-[#f0f8ff]"
+                                }`}
                             >
-                                + Зураг нэмэх
-                            </button>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    multiple
+                                    className="hidden"
+                                    onChange={(e) => {
+                                        if (e.target.files) processFiles(e.target.files);
+                                        e.target.value = "";
+                                    }}
+                                />
+                                <div className="text-3xl mb-2">{uploading ? "⏳" : "📷"}</div>
+                                <p className="text-sm font-medium text-[#014f86]">
+                                    {uploading ? "Шахаж байна..." : "Зураг сонгох эсвэл чирж тавина уу"}
+                                </p>
+                                <p className="text-xs text-[#2a6f97] mt-1">
+                                    JPEG, PNG, WebP · Хамгийн ихдээ 5MB
+                                </p>
+                            </div>
+
+                            {/* Image list */}
+                            {tour.images.length > 0 && (
+                                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {tour.images.map((img, index) => {
+                                        const meta = imageMeta[index];
+                                        return (
+                                            <div
+                                                key={index}
+                                                className="flex items-start gap-3 p-3 border border-[#dbeaf5] rounded-xl bg-[#f7fbfd]"
+                                            >
+                                                <div className="flex-shrink-0 w-20 h-14 rounded-lg border border-[#dbeaf5] bg-white overflow-hidden">
+                                                    {img.trim() !== "" && (
+                                                        <div
+                                                            className="w-full h-full bg-cover bg-center"
+                                                            style={{ backgroundImage: `url(${img})` }}
+                                                        />
+                                                    )}
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    {meta ? (
+                                                        <>
+                                                            <p className="text-xs font-medium text-[#014f86] truncate">
+                                                                {formatFileSize(meta.originalSize)} → {formatFileSize(meta.compressedSize)}
+                                                            </p>
+                                                            <p className="text-[10px] text-[#2a6f97]">
+                                                                {Math.round((1 - meta.compressedSize / meta.originalSize) * 100)}% хэмнэлт · {meta.width}×{meta.height}
+                                                            </p>
+                                                        </>
+                                                    ) : img.trim() !== "" ? (
+                                                        <p className="text-xs text-[#2a6f97] truncate">{img}</p>
+                                                    ) : (
+                                                        <p className="text-xs text-gray-400 italic">Хоосон</p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    onClick={() => {
+                                                        const newImages = tour.images.filter((_, i) => i !== index);
+                                                        updateField("images", newImages.length > 0 ? newImages : [""]);
+                                                        setImageMeta((prev) => prev.filter((_, i) => i !== index));
+                                                    }}
+                                                    className="flex-shrink-0 text-[#e74c3c] hover:text-[#c0392b] text-lg font-medium px-2"
+                                                    title="Зураг устгах"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            {errors.images && <p className="text-xs text-red-600 mt-2">{errors.images}</p>}
                         </div>
 
                         {/* 4. Departures */}
