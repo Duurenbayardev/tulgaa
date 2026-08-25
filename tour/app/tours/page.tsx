@@ -12,7 +12,6 @@ export default function ToursPage() {
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedMonth, setSelectedMonth] = useState("");
-    const [selectedCountry, setSelectedCountry] = useState("");
     const [duration, setDuration] = useState(30);
     const [price, setPrice] = useState(20000000);
     const [activeCategory, setActiveCategory] = useState("Бүгд");
@@ -32,27 +31,6 @@ export default function ToursPage() {
             .finally(() => setLoading(false));
     }, []);
 
-    // Category data - exact structure as requested
-    const categories = [
-        {
-            name: "Бүгд",
-            subcategories: [
-                { name: "Гадаад аялал" },
-                {
-                    name: "Дотоод аялал",
-                    nested: ["Үнэгүй аялал", "Морин аялал", "Мото аялал", "Хүүхдийн аялал"]
-                },
-            ],
-        },
-        {
-            name: "Өдрийн аялал",
-            subcategories: [
-                { name: "Морин аялал" },
-                { name: "Хүүхдийн аялал" },
-            ],
-        },
-    ];
-
     // Months for dropdown
     const months = [
         "Нэгдүгээр сар", "Хоёрдугаар сар", "Гуравдугаар сар",
@@ -66,6 +44,30 @@ export default function ToursPage() {
         const countrySet = new Set(tours.map(tour => tour.country));
         return Array.from(countrySet).sort();
     }, [tours]);
+
+    // Category data - dynamically includes countries under Гадаад аялал
+    const categories: { name: string; subcategories: { name: string; nested?: string[] }[] }[] = useMemo(() => [
+        {
+            name: "Бүгд",
+            subcategories: [
+                {
+                    name: "Гадаад аялал",
+                    nested: countries,
+                },
+                {
+                    name: "Дотоод аялал",
+                    nested: ["Үнэгүй аялал", "Морин аялал", "Мото аялал", "Хүүхдийн аялал"],
+                },
+            ],
+        },
+        {
+            name: "Өдрийн аялал",
+            subcategories: [
+                { name: "Морин аялал" },
+                { name: "Хүүхдийн аялал" },
+            ],
+        },
+    ], [countries]);
 
     // Get unique months from tours data
     const availableMonths = useMemo(() => {
@@ -95,25 +97,25 @@ export default function ToursPage() {
 
             if (activeCategory === "Бүгд") {
                 if (activeSubCategory === "Гадаад аялал") {
-                    matchesCategory = tour.type === "Гадаад аялал";
+                    if (activeNestedCategory) {
+                        matchesCategory = tour.type === "Гадаад аялал" && tour.country === activeNestedCategory;
+                    } else {
+                        matchesCategory = tour.type === "Гадаад аялал";
+                    }
                 } else if (activeSubCategory === "Дотоод аялал") {
                     if (activeNestedCategory) {
-                        matchesCategory = tour.type === activeNestedCategory;
+                        matchesCategory = tour.type === "Дотоод аялал" && tour.subcategory === activeNestedCategory;
                     } else {
-                        matchesCategory = tour.type === "Дотоод аялал" ||
-                            tour.type === "Морин аялал" ||
-                            tour.type === "Мото аялал" ||
-                            tour.type === "Хүүхдийн аялал" ||
-                            tour.type === "Үнэгүй аялал";
+                        matchesCategory = tour.type === "Дотоод аялал";
                     }
                 } else {
                     matchesCategory = true;
                 }
             } else if (activeCategory === "Өдрийн аялал") {
                 if (activeSubCategory) {
-                    matchesCategory = tour.type === activeSubCategory;
+                    matchesCategory = tour.subcategory === activeSubCategory;
                 } else {
-                    matchesCategory = tour.type === "Морин аялал" || tour.type === "Хүүхдийн аялал";
+                    matchesCategory = tour.type === "Дотоод аялал" && (tour.subcategory === "Морин аялал" || tour.subcategory === "Хүүхдийн аялал");
                 }
             } else {
                 matchesCategory = true;
@@ -122,9 +124,6 @@ export default function ToursPage() {
             // Month filter
             const matchesMonth = selectedMonth ? tour.month === selectedMonth : true;
 
-            // Country filter
-            const matchesCountry = selectedCountry ? tour.country === selectedCountry : true;
-
             // Duration filter (using days from data)
             const matchesDuration = tour.days <= duration;
 
@@ -132,9 +131,9 @@ export default function ToursPage() {
             const matchesPrice = tour.price <= price;
 
             return matchesSearch && matchesCategory && matchesMonth &&
-                matchesCountry && matchesDuration && matchesPrice;
+                matchesDuration && matchesPrice;
         });
-    }, [tours, searchQuery, activeCategory, activeSubCategory, activeNestedCategory, selectedMonth, selectedCountry, duration, price]);
+    }, [tours, searchQuery, activeCategory, activeSubCategory, activeNestedCategory, selectedMonth, duration, price]);
 
     // Sort tours based on selected order
     const sortedTours = useMemo(() => {
@@ -226,7 +225,6 @@ export default function ToursPage() {
                                     <button
                                         onClick={() => {
                                             setSelectedMonth("");
-                                            setSelectedCountry("");
                                             setDuration(30);
                                             setPrice(20000000);
                                             setSearchQuery("");
@@ -332,21 +330,6 @@ export default function ToursPage() {
                                     </select>
                                 </div>
 
-                                {/* Travel Location - Dropdown */}
-                                <div className="mb-4">
-                                    <h3 className="text-sm font-medium text-[#014f86] mb-2 tracking-wide">Аялах газар</h3>
-                                    <select
-                                        value={selectedCountry}
-                                        onChange={(e) => setSelectedCountry(e.target.value)}
-                                        className="w-full px-3 py-2.5 text-sm border border-[#dbeaf5] rounded-xl focus:outline-none focus:border-[#2a6f97] focus:ring-2 focus:ring-[#2a6f97]/10 transition-all bg-white text-[#014f86] appearance-none font-normal tracking-wide"
-                                    >
-                                        <option value="">Бүх улс</option>
-                                        {countries.map((country) => (
-                                            <option key={country} value={country}>{country}</option>
-                                        ))}
-                                    </select>
-                                </div>
-
                                 {/* Duration - Single Slider */}
                                 <div className="mb-5 pt-4 border-t border-[#f2f8fc]">
                                     <div className="flex items-center justify-between mb-2">
@@ -392,7 +375,6 @@ export default function ToursPage() {
                                 <button
                                     onClick={() => {
                                         setSelectedMonth("");
-                                        setSelectedCountry("");
                                         setDuration(30);
                                         setPrice(20000000);
                                         setSearchQuery("");

@@ -1,12 +1,15 @@
 // app/admin/edit/[id]/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import Header from "@/components/Header";
 import type { Tour } from "@/lib/types";
 import { adminFetch, AdminAuthError } from "@/lib/admin-api";
+
+const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false, loading: () => <div className="h-40 bg-[#f7fbfd] border border-[#dbeaf5] rounded-xl animate-pulse" /> });
 
 const MONTHS = [
     "Нэгдүгээр сар",
@@ -54,6 +57,7 @@ function createEmptyTour(): Tour {
         nights: 7,
         tag: null,
         type: "Дотоод аялал",
+        subcategory: "",
         month: "",
         country: "Монгол",
         description: "",
@@ -62,7 +66,7 @@ function createEmptyTour(): Tour {
         reviews: 12,
         images: [""],
         departureDates: [{ date: "", seats: 12, day: "" }],
-        itinerary: [{ day: "ӨДӨР-1", title: "" }],
+        itinerary: [{ day: "ӨДӨР-1", title: "", content: "" }],
         included: [...DEFAULT_INCLUDED],
         additionalInfo: [...DEFAULT_ADDITIONAL_INFO],
     };
@@ -215,7 +219,7 @@ export default function EditTourPage() {
                 ...tour,
                 itinerary: [
                     ...tour.itinerary,
-                    { day: `ӨДӨР-${tour.itinerary.length + 1}`, title: "" }
+                    { day: `ӨДӨР-${tour.itinerary.length + 1}`, title: "", content: "" }
                 ]
             });
         }
@@ -319,7 +323,7 @@ export default function EditTourPage() {
                 childPrice:
                     tour.childPrice > 0
                         ? tour.childPrice
-                        : Math.round(tour.price * 0.85),
+                        : tour.price,
                 daysDisplay: `${tour.days} өдөр`,
                 nights: Math.max(tour.days - 1, 0),
                 date: isoPartsToRange(range.from, range.to),
@@ -516,16 +520,36 @@ export default function EditTourPage() {
                                 />
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
                                 <div>
                                     <label className="block text-sm font-medium text-[#014f86] mb-1">Төрөл</label>
                                     <select
                                         value={tour.type}
-                                        onChange={(e) => updateField("type", e.target.value)}
+                                        onChange={(e) => {
+                                            updateField("type", e.target.value);
+                                            if (e.target.value !== "Дотоод аялал") {
+                                                updateField("subcategory", "");
+                                            }
+                                        }}
                                         className={baseInput()}
                                     >
                                         <option value="Дотоод аялал">Дотоод аялал</option>
                                         <option value="Гадаад аялал">Гадаад аялал</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-[#014f86] mb-1">Дэд төрөл</label>
+                                    <select
+                                        value={tour.subcategory || ""}
+                                        onChange={(e) => updateField("subcategory", e.target.value)}
+                                        className={baseInput()}
+                                        disabled={tour.type !== "Дотоод аялал"}
+                                    >
+                                        <option value="">— Сонгох —</option>
+                                        <option value="Үнэгүй аялал">Үнэгүй аялал</option>
+                                        <option value="Морин аялал">Морин аялал</option>
+                                        <option value="Мото аялал">Мото аялал</option>
+                                        <option value="Хүүхдийн аялал">Хүүхдийн аялал</option>
                                     </select>
                                 </div>
                                 <div>
@@ -586,7 +610,7 @@ export default function EditTourPage() {
                                         placeholder="Хоосон бол 85% автоматаар"
                                     />
                                     <p className="text-xs text-[#2a6f97] mt-1">
-                                        Харуулах: <span className="text-[#2a6f97] font-medium">{(tour.childPrice || Math.round(tour.price * 0.85)) > 0 ? (tour.childPrice || Math.round(tour.price * 0.85)).toLocaleString() + "₮" : "—"}</span>
+                                        Харуулах: <span className="text-[#2a6f97] font-medium">{(tour.childPrice || tour.price) > 0 ? (tour.childPrice || tour.price).toLocaleString() + "₮" : "—"}</span>
                                     </p>
                                 </div>
                                 <div>
@@ -753,24 +777,24 @@ export default function EditTourPage() {
 
                         {/* 5. Itinerary */}
                         <div className="bg-white rounded-2xl border border-[#dbeaf5] p-6 shadow-sm">
-                            {sectionHeader(5, "Аяллын хөтөлбөр", "Өдөр бүрийн хуваарь")}
+                            {sectionHeader(5, "Аяллын хөтөлбөр", "Өдөр бүрийн хуваарийг rich text-ээр бичнэ үү")}
                             {tour.itinerary.map((day, dayIndex) => (
                                 <div key={dayIndex} className="border border-[#dbeaf5] rounded-xl p-4 mb-4 bg-[#f7fbfd]">
                                     <div className="flex items-center justify-between mb-3 gap-3">
-                                        <div className="grid grid-cols-[110px_1fr] gap-3 flex-1">
+                                        <div className="flex-1 flex items-center gap-3">
                                             <input
                                                 type="text"
                                                 value={day.day}
                                                 onChange={(e) => updateItinerary(dayIndex, "day", e.target.value)}
-                                                className="px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86]"
+                                                className="px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86] w-32 flex-shrink-0"
                                                 placeholder="ӨДӨР-1"
                                             />
                                             <input
                                                 type="text"
                                                 value={day.title}
                                                 onChange={(e) => updateItinerary(dayIndex, "title", e.target.value)}
-                                                className="px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86]"
-                                                placeholder="Өдрийн гарчиг — жишээ: Ирж очих, Терма дахь амралт"
+                                                className="flex-1 px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86]"
+                                                placeholder="Өдрийн гарчиг — жишээ: Ирж очих, Тэрэлж"
                                             />
                                         </div>
                                         <button
@@ -781,6 +805,21 @@ export default function EditTourPage() {
                                             ×
                                         </button>
                                     </div>
+                                    <ReactQuill
+                                        value={day.content || ""}
+                                        onChange={(value: string) => updateItinerary(dayIndex, "content", value)}
+                                        placeholder="Энд өдрийн дэлгэрэнгүй хуваарийг бичнэ үү..."
+                                        modules={{
+                                            toolbar: [
+                                                [{ 'header': [1, 2, 3, false] }],
+                                                ['bold', 'italic', 'underline', 'strike'],
+                                                [{ 'list': 'ordered' }, { 'list': 'bullet' }],
+                                                ['clean']
+                                            ]
+                                        }}
+                                        theme="snow"
+                                        className="bg-white text-[#014f86] [&_.ql-editor]:text-sm [&_.ql-editor]:min-h-[120px]"
+                                    />
                                 </div>
                             ))}
                             <button

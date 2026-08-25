@@ -2,6 +2,7 @@ import { getSupabase } from "./supabase";
 import type {
   Booking,
   ContactMessage,
+  ServiceItem,
   SiteSettings,
   Tour,
 } from "./types";
@@ -37,6 +38,7 @@ export function mapTour(row: TourRow): Tour {
     nights: num(row.nights),
     tag: (row.tag as string | null) ?? null,
     type: (row.type as string) ?? "Дотоод аялал",
+    subcategory: (row.subcategory as string) ?? "",
     month: (row.month as string) ?? "",
     country: (row.country as string) ?? "",
     description: (row.description as string) ?? "",
@@ -70,6 +72,7 @@ export function tourToRow(tour: Omit<Tour, "id">): Record<string, unknown> {
     nights: tour.nights,
     tag: tour.tag,
     type: tour.type,
+    subcategory: tour.subcategory ?? "",
     month: tour.month,
     country: tour.country,
     description: tour.description,
@@ -128,16 +131,25 @@ export function mapSettings(row: MessageRow): SiteSettings {
   const heroIds = Array.isArray(rawHero)
     ? rawHero.map((v) => Number(v)).filter((v) => Number.isFinite(v))
     : [];
+  const rawServices = row.services;
+  const services: ServiceItem[] = Array.isArray(rawServices)
+    ? (rawServices as ServiceItem[])
+    : DEFAULT_SITE_SETTINGS.services;
   return {
     phone: (row.phone as string) ?? DEFAULT_SITE_SETTINGS.phone,
     email: (row.email as string) ?? DEFAULT_SITE_SETTINGS.email,
     address: (row.address as string) ?? DEFAULT_SITE_SETTINGS.address,
     facebook: (row.facebook as string) ?? DEFAULT_SITE_SETTINGS.facebook,
     instagram: (row.instagram as string) ?? DEFAULT_SITE_SETTINGS.instagram,
-    twitter: (row.twitter as string) ?? DEFAULT_SITE_SETTINGS.twitter,
+    tiktok: (row.tiktok as string) ?? "",
     workingHours:
       (row.working_hours as string) ?? DEFAULT_SITE_SETTINGS.workingHours,
     heroTourIds: heroIds,
+    services,
+    bankName: (row.bank_name as string) ?? DEFAULT_SITE_SETTINGS.bankName,
+    bankAccountName: (row.bank_account_name as string) ?? DEFAULT_SITE_SETTINGS.bankAccountName,
+    bankAccountNumber: (row.bank_account_number as string) ?? DEFAULT_SITE_SETTINGS.bankAccountNumber,
+    bankIban: (row.bank_iban as string) ?? DEFAULT_SITE_SETTINGS.bankIban,
   };
 }
 

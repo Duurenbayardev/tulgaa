@@ -11,9 +11,17 @@ const FIELD_MAP: Record<string, string> = {
   address: "address",
   facebook: "facebook",
   instagram: "instagram",
-  twitter: "twitter",
+  tiktok: "tiktok",
   workingHours: "working_hours",
   working_hours: "working_hours",
+  bankName: "bank_name",
+  bank_name: "bank_name",
+  bankAccountName: "bank_account_name",
+  bank_account_name: "bank_account_name",
+  bankAccountNumber: "bank_account_number",
+  bank_account_number: "bank_account_number",
+  bankIban: "bank_iban",
+  bank_iban: "bank_iban",
 };
 
 export async function GET(request: NextRequest) {
@@ -57,6 +65,9 @@ export async function PUT(request: NextRequest) {
           .filter((v: number) => Number.isFinite(v) && v > 0)
       ),
     ].slice(0, 3);
+  }
+  if (Array.isArray(body.services)) {
+    update.services = body.services;
   }
 
   const supabase = getSupabaseAdmin();

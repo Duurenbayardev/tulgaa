@@ -50,16 +50,5 @@ export async function POST(request: NextRequest) {
   // Create the booking atomically (also decrements remaining seats)
   const { reference } = await createBookingRpc(input);
 
-  // Notify the admin — best effort, never blocks/fails the booking
-  try {
-    const payload: AdminOrderEmailPayload = { ...input, reference };
-    const result = await sendAdminNewOrderEmail(payload);
-    if (!result.sent && result.skippedReason) {
-      console.warn(`[bookings] admin email skipped: ${result.skippedReason}`);
-    }
-  } catch (err) {
-    console.error("[bookings] admin email failed:", err);
-  }
-
   return Response.json({ reference });
 }

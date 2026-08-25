@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import type { Tour } from "@/lib/types";
-import { DEFAULT_SITE_SETTINGS, type Booking, type ContactMessage, type SiteSettings } from "@/lib/types";
+import { DEFAULT_SITE_SETTINGS, type Booking, type ContactMessage, type ServiceItem, type SiteSettings } from "@/lib/types";
 import { adminFetch, clearAdminCode, getStoredAdminCode, storeAdminCode } from "@/lib/admin-api";
 
 type ContactInfo = SiteSettings;
@@ -847,11 +847,12 @@ export default function AdminPage() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold text-[#014f86] mb-1.5 uppercase tracking-wider">Twitter / X</label>
+                        <label className="block text-xs font-semibold text-[#014f86] mb-1.5 uppercase tracking-wider">TikTok</label>
                         <input
                             type="url"
-                            value={contactInfo.twitter}
-                            onChange={(e) => handleContactUpdate("twitter", e.target.value)}
+                            value={contactInfo.tiktok}
+                            onChange={(e) => handleContactUpdate("tiktok", e.target.value)}
+                            placeholder="https://tiktok.com/@..."
                             className="w-full px-4 py-2.5 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] focus:ring-2 focus:ring-[#2a6f97]/10 bg-white text-[#014f86] placeholder:text-[#2a6f97]"
                         />
                     </div>
@@ -948,6 +949,133 @@ export default function AdminPage() {
                             className={`px-6 py-2.5 text-white text-sm font-medium rounded-lg transition-colors shadow-sm hover:shadow-md ${isSavingSettings ? "bg-[#89c2d9] cursor-wait" : "bg-[#014f86] hover:bg-[#2a6f97]"}`}
                         >
                             {isSavingSettings ? "Хадгалж байна..." : "Хөтөлбөр хадгалах"}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Bank Info */}
+            <div className="bg-white rounded-xl border border-[#dbeaf5] p-6 shadow-sm mt-6">
+                <div className="flex items-center gap-3 mb-6">
+                    <div className="w-8 h-8 bg-[#e3f1fa] rounded-lg flex items-center justify-center">
+                        <svg className="w-4 h-4 text-[#014f86]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 className="text-lg font-semibold text-[#014f86]">Дансны мэдээлэл</h3>
+                        <p className="text-xs text-[#2a6f97]">Төлбөрийн хуудаст гарах дансны мэдээллийг засах</p>
+                    </div>
+                </div>
+                <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-semibold text-[#014f86] mb-1.5 uppercase tracking-wider">Банк</label>
+                            <input type="text" value={contactInfo.bankName} onChange={(e) => handleContactUpdate("bankName" as keyof ContactInfo, e.target.value)} className="w-full px-4 py-2.5 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] focus:ring-2 focus:ring-[#2a6f97]/10 bg-white text-[#014f86] placeholder:text-[#2a6f97]" />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-[#014f86] mb-1.5 uppercase tracking-wider">Дансны нэр</label>
+                            <input type="text" value={contactInfo.bankAccountName} onChange={(e) => handleContactUpdate("bankAccountName" as keyof ContactInfo, e.target.value)} className="w-full px-4 py-2.5 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] focus:ring-2 focus:ring-[#2a6f97]/10 bg-white text-[#014f86] placeholder:text-[#2a6f97]" />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-semibold text-[#014f86] mb-1.5 uppercase tracking-wider">Дансны дугаар</label>
+                            <input type="text" value={contactInfo.bankAccountNumber} onChange={(e) => handleContactUpdate("bankAccountNumber" as keyof ContactInfo, e.target.value)} className="w-full px-4 py-2.5 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] focus:ring-2 focus:ring-[#2a6f97]/10 bg-white text-[#014f86] placeholder:text-[#2a6f97]" />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-[#014f86] mb-1.5 uppercase tracking-wider">IBAN</label>
+                            <input type="text" value={contactInfo.bankIban} onChange={(e) => handleContactUpdate("bankIban" as keyof ContactInfo, e.target.value)} className="w-full px-4 py-2.5 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] focus:ring-2 focus:ring-[#2a6f97]/10 bg-white text-[#014f86] placeholder:text-[#2a6f97]" />
+                        </div>
+                    </div>
+                    <div className="pt-4 border-t border-[#dbeaf5]">
+                        <button onClick={handleSaveSettings} disabled={isSavingSettings} className={`px-6 py-2.5 text-white text-sm font-medium rounded-lg transition-colors shadow-sm hover:shadow-md ${isSavingSettings ? "bg-[#89c2d9] cursor-wait" : "bg-[#014f86] hover:bg-[#2a6f97]"}`}>
+                            {isSavingSettings ? "Хадгалж байна..." : "Дансны мэдээлэл хадгалах"}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Business Services */}
+            <div className="bg-white rounded-xl border border-[#dbeaf5] p-6 shadow-sm mt-6">
+                <div className="flex items-center gap-3 mb-6">
+                    <div className="w-8 h-8 bg-[#e3f1fa] rounded-lg flex items-center justify-center">
+                        <svg className="w-4 h-4 text-[#014f86]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 className="text-lg font-semibold text-[#014f86]">Бидний үйлчилгээ</h3>
+                        <p className="text-xs text-[#2a6f97]">Нүүр хуудасны үйлчилгээний хэсгийн мэдээлэл</p>
+                    </div>
+                </div>
+                <div className="space-y-4">
+                    {contactInfo.services.map((svc, idx) => (
+                        <div key={idx} className="border border-[#dbeaf5] rounded-xl p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-semibold text-[#014f86] uppercase">{idx + 1}-р үйлчилгээ</span>
+                                <button onClick={() => {
+                                    setContactInfo(prev => ({
+                                        ...prev,
+                                        services: prev.services.filter((_, i) => i !== idx),
+                                    }));
+                                }} className="text-xs text-red-500 hover:text-red-700">Устгах</button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-semibold text-[#014f86] mb-1">Нэр</label>
+                                    <input type="text" value={svc.title} onChange={(e) => {
+                                        setContactInfo(prev => {
+                                            const services = [...prev.services];
+                                            services[idx] = { ...services[idx], title: e.target.value };
+                                            return { ...prev, services };
+                                        });
+                                    }} className="w-full px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86]" />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-[#014f86] mb-1">Дүрс (Emoji)</label>
+                                    <input type="text" value={svc.icon} onChange={(e) => {
+                                        setContactInfo(prev => {
+                                            const services = [...prev.services];
+                                            services[idx] = { ...services[idx], icon: e.target.value };
+                                            return { ...prev, services };
+                                        });
+                                    }} className="w-full px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86]" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-[#014f86] mb-1">Товч тайлбар</label>
+                                <input type="text" value={svc.description} onChange={(e) => {
+                                    setContactInfo(prev => {
+                                        const services = [...prev.services];
+                                        services[idx] = { ...services[idx], description: e.target.value };
+                                        return { ...prev, services };
+                                    });
+                                }} className="w-full px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86]" />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-[#014f86] mb-1">Дэлгэрэнгүй тайлбар (дэлгэхэд харагдана)</label>
+                                <textarea rows={3} value={svc.expandedDescription} onChange={(e) => {
+                                    setContactInfo(prev => {
+                                        const services = [...prev.services];
+                                        services[idx] = { ...services[idx], expandedDescription: e.target.value };
+                                        return { ...prev, services };
+                                    });
+                                }} className="w-full px-3 py-2 text-sm border border-[#dbeaf5] rounded-lg focus:outline-none focus:border-[#2a6f97] bg-white text-[#014f86] resize-none" />
+                            </div>
+                        </div>
+                    ))}
+                    <button onClick={() => {
+                        setContactInfo(prev => ({
+                            ...prev,
+                            services: [...prev.services, { title: "Шинэ үйлчилгээ", description: "Товч тайлбар", expandedDescription: "Дэлгэрэнгүй тайлбар", icon: "⭐" }],
+                        }));
+                    }} className="w-full py-2.5 text-sm font-medium text-[#014f86] border border-dashed border-[#a9d6e5] rounded-xl hover:bg-[#f2f8fc] transition-colors">
+                        + Үйлчилгээ нэмэх
+                    </button>
+                    <div className="pt-4 border-t border-[#dbeaf5]">
+                        <button onClick={handleSaveSettings} disabled={isSavingSettings} className={`px-6 py-2.5 text-white text-sm font-medium rounded-lg transition-colors shadow-sm hover:shadow-md ${isSavingSettings ? "bg-[#89c2d9] cursor-wait" : "bg-[#014f86] hover:bg-[#2a6f97]"}`}>
+                            {isSavingSettings ? "Хадгалж байна..." : "Үйлчилгээ хадгалах"}
                         </button>
                     </div>
                 </div>

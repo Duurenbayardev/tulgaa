@@ -7,6 +7,7 @@ import Link from "next/link";
 import Header from "../components/Header";
 import { fetchTours, fetchSiteSettings, isSupabaseConfigured } from "@/lib/db";
 import type { SiteSettings, Tour } from "@/lib/types";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/types";
 
 const DEFAULT_HERO_SLIDES = [
   {
@@ -42,6 +43,7 @@ export default function Home() {
   const [imagesTimedOut, setImagesTimedOut] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
   const [isLoaderRemoved, setIsLoaderRemoved] = useState(false);
+  const [expandedService, setExpandedService] = useState<number | null>(null);
 
   // Hero slides: admin-picked tours first, then any remaining tours,
   // and finally the built-in defaults when no tours exist at all.
@@ -284,6 +286,9 @@ export default function Home() {
           </div>
           <p className="text-white text-2xl sm:text-3xl font-light tracking-[0.35em] uppercase">
             Тулга Тoур
+          </p>
+          <p className="text-white/50 text-xs tracking-[0.15em] mt-3 font-light">
+            Гэр бүлийн аз жаргал аяллаас эхэлдэг
           </p>
           <div className="mt-10 w-48 h-px bg-white/15 overflow-hidden">
             <div
@@ -640,37 +645,28 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                title: "Тансаг зочид буудал",
-                desc: "Гэр, зочид буудал, амралтын газрууд",
-                icon: "🏕️",
-              },
-              {
-                title: "Хувийн аялал",
-                desc: "Мэргэжлийн хөтөч, жолоочтой аялал",
-                icon: "🚙",
-              },
-              {
-                title: "Соёлын арга хэмжээ",
-                desc: "Наадам, ёс заншлын тусгай үзүүлбэр",
-                icon: "🎭",
-              },
-              {
-                title: "Агаарын аялал",
-                desc: "Говь, Алтайн нуруугаар нисэх",
-                icon: "✈️",
-              },
-            ].map((item) => (
-              <div key={item.title}
-                className="group p-6 rounded-2xl border border-[#dbeaf5] hover:border-[#89c2d9] hover:shadow-[0_4px_24px_rgba(1,79,134,0.06)] transition-all duration-300 hover:-translate-y-1 bg-white"
+            {(settings?.services ?? DEFAULT_SITE_SETTINGS.services).map((item, idx) => (
+              <div key={idx}
+                onClick={() => setExpandedService(expandedService === idx ? null : idx)}
+                className="group p-6 rounded-2xl border border-[#dbeaf5] hover:border-[#89c2d9] hover:shadow-[0_4px_24px_rgba(1,79,134,0.06)] transition-all duration-300 hover:-translate-y-1 bg-white cursor-pointer"
               >
                 <div className="text-3xl mb-4">{item.icon}</div>
                 <h3 className="font-medium text-[#014f86] tracking-wide">
                   {item.title}
                 </h3>
                 <p className="text-sm font-medium text-[#2c7da0] mt-1 leading-relaxed">
-                  {item.desc}
+                  {item.description}
+                </p>
+                <div
+                  className="overflow-hidden transition-all duration-500 ease-in-out"
+                  style={{ maxHeight: expandedService === idx ? '200px' : '0px', opacity: expandedService === idx ? 1 : 0 }}
+                >
+                  <p className="text-sm text-[#2c7da0] mt-3 leading-relaxed border-t border-[#dbeaf5] pt-3">
+                    {item.expandedDescription}
+                  </p>
+                </div>
+                <p className="text-[10px] text-[#2a6f97] mt-2 select-none">
+                  {expandedService === idx ? "Буулгах ↑" : "Дэлгэх →"}
                 </p>
               </div>
             ))}
@@ -678,34 +674,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CTA Section */}
+      {/* Slogan Section */}
       <section className="py-20 px-6 bg-[#f2f8fc]">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="flex items-center justify-center gap-4 mb-8">
-            <div className="w-12 h-px bg-[#014f86]/20" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#014f86]/20" />
-            <div className="w-12 h-px bg-[#014f86]/20" />
-          </div>
-          <h3 className="text-2xl sm:text-3xl font-medium text-[#014f86] tracking-wide">
-            Монголын аяллыг эхлүүлэх үү?
-          </h3>
-          <p className="text-sm font-medium text-[#2c7da0] mt-2 max-w-md mx-auto">
-            Бид таны хүссэн аяллыг төлөвлөж, мартагдашгүй туршлага бэлэглэе.
+          <h2 className="text-2xl sm:text-3xl font-medium text-[#014f86] tracking-wide">
+            Тулга Тур
+          </h2>
+          <p className="text-sm font-medium text-[#2c7da0] mt-3 max-w-md mx-auto leading-relaxed">
+            Гэр бүлийн аз жаргал аяллаас эхэлдэг.
           </p>
-          <Link
-            href="/tours"
-            onClick={scrollToTop}
-            className="inline-block mt-8 rounded-full bg-[#014f86] px-10 py-3.5 text-sm font-medium text-white tracking-[0.05em] hover:bg-[#2a6f97] transition-all shadow-sm hover:shadow-md hover:scale-105"
-          >
-            Аяллаа төлөвлөх
-          </Link>
         </div>
       </section>
 
       {/* Footer */}
       <footer className="border-t border-[#dbeaf5] py-8 px-6 bg-white">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-medium text-[#2c7da0] tracking-wide">
-          <p>© 2026 Тулга Тур — curated travel experiences</p>
+          <p>© 2026 Тулга Тур — Гэр бүлийн аз жаргал аяллаас эхэлдэг.</p>
           <div className="flex items-center gap-6">
             <a href="#" className="hover:text-[#014f86] transition-colors">
               Нууцлал

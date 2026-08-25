@@ -6,8 +6,9 @@ import { useState, useEffect } from "react";
 import { useParams, notFound } from "next/navigation";
 import useEmblaCarousel from "embla-carousel-react";
 import Header from "@/components/Header";
-import { createBooking, fetchTourById } from "@/lib/db";
-import type { Tour } from "@/lib/types";
+import { createBooking, fetchTourById, fetchSiteSettings } from "@/lib/db";
+import type { SiteSettings, Tour } from "@/lib/types";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/types";
 
 const TODAY_ISO = new Date().toISOString().split("T")[0];
 const PASSENGER_STORAGE_KEY = "tulgaa_passenger_info";
@@ -19,6 +20,7 @@ export default function TourDetailPage() {
     const [tour, setTour] = useState<Tour | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
     const [selectedTab, setSelectedTab] = useState("tanishuulga");
     const [emblaRef, emblaApi] = useEmblaCarousel({
@@ -39,8 +41,8 @@ export default function TourDetailPage() {
     const [isCreatingBooking, setIsCreatingBooking] = useState(false);
     const [bookedAt, setBookedAt] = useState("");
 
-    // Passenger info form state
-    const [passengerInfo, setPassengerInfo] = useState({
+    // Passenger info form state — one entry per passenger
+    const passengerTemplate = {
         firstName: "",
         lastName: "",
         phone: "",
@@ -50,8 +52,9 @@ export default function TourDetailPage() {
         passportNumber: "",
         passportExpiry: "",
         passportFile: null as File | null,
-    });
-    const [passengerErrors, setPassengerErrors] = useState<Record<string, string>>({});
+    };
+    const [passengers, setPassengers] = useState([{ ...passengerTemplate }]);
+    const [passengerErrors, setPassengerErrors] = useState<Record<string, string>[]>([]);
 
     // Load tour from Supabase
     useEffect(() => {
@@ -69,30 +72,35 @@ export default function TourDetailPage() {
             .finally(() => {
                 if (!cancelled) setLoading(false);
             });
+        fetchSiteSettings()
+            .then((s) => { if (!cancelled) setSettings(s); })
+            .catch(() => {});
         return () => {
             cancelled = true;
         };
     }, [tourId]);
 
-    // Persist passenger info to localStorage so returning users
+    // Persist first passenger info to localStorage so returning users
     // don't have to re-type it. File uploads are not persisted.
     useEffect(() => {
+        const first = passengers[0];
+        if (!first) return;
         const rest = {
-            firstName: passengerInfo.firstName,
-            lastName: passengerInfo.lastName,
-            phone: passengerInfo.phone,
-            email: passengerInfo.email,
-            registerNumber: passengerInfo.registerNumber,
-            birthDate: passengerInfo.birthDate,
-            passportNumber: passengerInfo.passportNumber,
-            passportExpiry: passengerInfo.passportExpiry,
+            firstName: first.firstName,
+            lastName: first.lastName,
+            phone: first.phone,
+            email: first.email,
+            registerNumber: first.registerNumber,
+            birthDate: first.birthDate,
+            passportNumber: first.passportNumber,
+            passportExpiry: first.passportExpiry,
         };
         try {
             window.localStorage.setItem(PASSENGER_STORAGE_KEY, JSON.stringify(rest));
         } catch {
             /* storage unavailable — ignore */
         }
-    }, [passengerInfo]);
+    }, [passengers]);
 
     // Restore previously saved passenger info (after hydration)
     useEffect(() => {
@@ -103,12 +111,12 @@ export default function TourDetailPage() {
                 const raw = window.localStorage.getItem(PASSENGER_STORAGE_KEY);
                 if (!raw) return;
                 const saved = JSON.parse(raw) as Record<string, unknown>;
-                setPassengerInfo((prev) => {
-                    const next = { ...prev };
+                setPassengers((prev) => {
+                    const first = { ...prev[0] };
                     for (const key of ["firstName", "lastName", "phone", "email", "registerNumber", "birthDate", "passportNumber", "passportExpiry"] as const) {
-                        if (typeof saved[key] === "string") next[key] = saved[key] as string;
+                        if (typeof saved[key] === "string") (first as Record<string, unknown>)[key] = saved[key] as string;
                     }
-                    return next;
+                    return [first, ...prev.slice(1)];
                 });
             } catch {
                 /* corrupted storage — ignore */
@@ -150,11 +158,25 @@ export default function TourDetailPage() {
     useEffect(() => {
         if (!tour) return;
         const adultPrice = tour.price;
-        const childUnit = tour.childPrice > 0 ? tour.childPrice : Math.round(tour.price * 0.85);
+        const childUnit = tour.childPrice > 0 ? tour.childPrice : tour.price;
         const subtotal = (adults * adultPrice) + (children * childUnit);
         const fee = Math.round(subtotal * 0.01);
         setTotalPrice(subtotal + fee);
     }, [adults, children, tour]);
+
+    // Adjust passengers array length when total pax changes.
+    // First passenger is always preserved.
+    useEffect(() => {
+        const target = Math.max(1, adults + children);
+        setPassengers((prev) => {
+            if (prev.length === target) return prev;
+            if (prev.length < target) {
+                const added = Array.from({ length: target - prev.length }, () => ({ ...passengerTemplate }));
+                return [...prev, ...added];
+            }
+            return prev.slice(0, target);
+        });
+    }, [adults, children]);
 
     // All hooks above this line — early returns only after they have run
     if (loading) {
@@ -188,52 +210,66 @@ export default function TourDetailPage() {
     }
 
     const validatePassenger = () => {
-        const errs: Record<string, string> = {};
+        const allErrs: Record<string, string>[] = passengers.map(() => ({}));
         const nameRe = /^[\p{L}][\p{L}\s'-]+$/u;
-        if (!passengerInfo.firstName.trim()) errs.firstName = "Нэрээ оруулна уу";
-        else if (!nameRe.test(passengerInfo.firstName.trim())) errs.firstName = "Зөвхөн үсэг оруулна уу (хамгийн багадаа 2 үсэг)";
-        if (!passengerInfo.lastName.trim()) errs.lastName = "Овогоо оруулна уу";
-        else if (!nameRe.test(passengerInfo.lastName.trim())) errs.lastName = "Зөвхөн үсэг оруулна уу (хамгийн багадаа 2 үсэг)";
-        const phone = passengerInfo.phone.replace(/[\s-]/g, "");
-        if (!phone) errs.phone = "Утасны дугаараа оруулна уу";
-        else if (!/^(\+?976)?\d{8}$/.test(phone)) errs.phone = "8 оронтой дугаар оруулна уу (жишээ: 99887766)";
-        if (!passengerInfo.email.trim()) errs.email = "И-мэйл хаягаа оруулна уу";
-        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(passengerInfo.email.trim())) errs.email = "Хүчинтэй и-мэйл хаяг оруулна уу";
-        if (passengerInfo.registerNumber.trim() && !/^[А-ЯЁӨҮ]{2}\d{8}$/u.test(passengerInfo.registerNumber.trim())) errs.registerNumber = "Формат буруу — жишээ: УБ12345678";
-        if (!passengerInfo.birthDate) errs.birthDate = "Төрсөн огноогоо оруулна уу";
-        else {
-            const bd = new Date(passengerInfo.birthDate);
-            if (Number.isNaN(bd.getTime())) errs.birthDate = "Огнооны формат буруу байна";
-            else if (bd > new Date()) errs.birthDate = "Төрсөн огноо ирээдүй байх боломжгүй";
-            else if (bd < new Date(1900, 0, 1)) errs.birthDate = "Төрсөн огноо буруу байна";
-        }
-        if (passengerInfo.passportNumber.trim() && !/^[A-Z0-9]{6,12}$/i.test(passengerInfo.passportNumber.trim())) errs.passportNumber = "6-12 латин үсэг/тоо (жишээ: AA1234567)";
-        if (passengerInfo.passportExpiry) {
-            const exp = new Date(passengerInfo.passportExpiry);
-            const minExpiry = new Date();
-            minExpiry.setMonth(minExpiry.getMonth() + 6);
-            if (Number.isNaN(exp.getTime())) errs.passportExpiry = "Огнооны формат буруу байна";
-            else if (exp <= minExpiry) errs.passportExpiry = "Паспорт аяллын дараа дор хаяж 6 сар хүчинтэй байх ёстой";
-        }
-        return errs;
+        passengers.forEach((p, i) => {
+            const errs = allErrs[i];
+            if (!p.firstName.trim()) errs.firstName = "Нэрээ оруулна уу";
+            else if (!nameRe.test(p.firstName.trim())) errs.firstName = "Зөвхөн үсэг оруулна уу (хамгийн багадаа 2 үсэг)";
+            if (!p.lastName.trim()) errs.lastName = "Овогоо оруулна уу";
+            else if (!nameRe.test(p.lastName.trim())) errs.lastName = "Зөвхөн үсэг оруулна уу (хамгийн багадаа 2 үсэг)";
+            const phone = p.phone.replace(/[\s-]/g, "");
+            if (!phone) errs.phone = "Утасны дугаараа оруулна уу";
+            else if (!/^(\+?976)?\d{8}$/.test(phone)) errs.phone = "8 оронтой дугаар оруулна уу (жишээ: 99887766)";
+            if (!p.email.trim()) errs.email = "И-мэйл хаягаа оруулна уу";
+            else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email.trim())) errs.email = "Хүчинтэй и-мэйл хаяг оруулна уу";
+            if (p.registerNumber.trim() && !/^[А-ЯЁӨҮ]{2}\d{8}$/u.test(p.registerNumber.trim())) errs.registerNumber = "Формат буруу — жишээ: УБ12345678";
+            if (!p.birthDate) errs.birthDate = "Төрсөн огноогоо оруулна уу";
+            else {
+                const bd = new Date(p.birthDate);
+                if (Number.isNaN(bd.getTime())) errs.birthDate = "Огнооны формат буруу байна";
+                else if (bd > new Date()) errs.birthDate = "Төрсөн огноо ирээдүй байх боломжгүй";
+                else if (bd < new Date(1900, 0, 1)) errs.birthDate = "Төрсөн огноо буруу байна";
+            }
+            if (p.passportNumber.trim() && !/^[A-Z0-9]{6,12}$/i.test(p.passportNumber.trim())) errs.passportNumber = "6-12 латин үсэг/тоо (жишээ: AA1234567)";
+            if (p.passportExpiry) {
+                const exp = new Date(p.passportExpiry);
+                const minExpiry = new Date();
+                minExpiry.setMonth(minExpiry.getMonth() + 6);
+                if (Number.isNaN(exp.getTime())) errs.passportExpiry = "Огнооны формат буруу байна";
+                else if (exp <= minExpiry) errs.passportExpiry = "Паспорт аяллын дараа дор хаяж 6 сар хүчинтэй байх ёстой";
+            }
+        });
+        return allErrs;
     };
 
-    const setPField = (field: string, value: string | File) => {
-        setPassengerInfo((prev) => ({ ...prev, [field]: value }));
+    const setPField = (index: number, field: string, value: string | File) => {
+        setPassengers((prev) => {
+            const next = [...prev];
+            next[index] = { ...next[index], [field]: value };
+            return next;
+        });
         setPassengerErrors((prev) => {
-            if (!prev[field]) return prev;
-            const next = { ...prev };
-            delete next[field];
+            const errs = { ...prev[index] };
+            if (!errs[field]) return prev;
+            delete errs[field];
+            const next = [...prev];
+            next[index] = errs;
             return next;
         });
     };
 
-    const passengerInputCls = (field: string) =>
-        `w-full px-4 py-2.5 text-[#014f86] placeholder:text-[#2a6f97] border ${passengerErrors[field] ? "border-[#e74c3c] bg-[#fef2f2]/40" : "border-[#dbeaf5]"} rounded-xl focus:outline-none focus:border-[#014f86] focus:ring-2 focus:ring-[#014f86]/10 transition-all bg-white`;
+    const passengerInputCls = (index: number, field: string) => {
+        const errs = passengerErrors[index] ?? {};
+        return `w-full px-4 py-2.5 text-[#014f86] placeholder:text-[#2a6f97] border ${errs[field] ? "border-[#e74c3c] bg-[#fef2f2]/40" : "border-[#dbeaf5]"} rounded-xl focus:outline-none focus:border-[#014f86] focus:ring-2 focus:ring-[#014f86]/10 transition-all bg-white`;
+    };
 
-    const pErr = (field: string) => passengerErrors[field]
-        ? <p className="text-xs text-[#e74c3c] mt-1">⚠ {passengerErrors[field]}</p>
-        : null;
+    const pErr = (index: number, field: string) => {
+        const errs = passengerErrors[index] ?? {};
+        return errs[field]
+            ? <p className="text-xs text-[#e74c3c] mt-1">⚠ {errs[field]}</p>
+            : null;
+    };
 
     const remainingSeats = selectedDate !== null ? (availableDates[selectedDate]?.seats ?? 0) : 0;
     const totalPax = adults + children;
@@ -273,13 +309,14 @@ export default function TourDetailPage() {
         }
 
         if (currentStep === 2) {
-            const errs = validatePassenger();
-            if (Object.keys(errs).length > 0) {
-                setPassengerErrors(errs);
+            const allErrs = validatePassenger();
+            const hasErrors = allErrs.some((errs) => Object.keys(errs).length > 0);
+            if (hasErrors) {
+                setPassengerErrors(allErrs);
                 alert("Талбаруудыг зөв бөглөнө үү!");
                 return;
             }
-            setPassengerErrors({});
+            setPassengerErrors(allErrs);
             setCurrentStep(3);
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
@@ -300,14 +337,14 @@ export default function TourDetailPage() {
                     const { reference } = await createBooking({
                         tourId: tour.id,
                         departureIndex: selectedDate,
-                        firstName: passengerInfo.firstName,
-                        lastName: passengerInfo.lastName,
-                        email: passengerInfo.email,
-                        phone: passengerInfo.phone,
-                        registerNumber: passengerInfo.registerNumber,
-                        birthDate: passengerInfo.birthDate,
-                        passportNumber: passengerInfo.passportNumber,
-                        passportExpiry: passengerInfo.passportExpiry,
+                        firstName: passengers[0].firstName,
+                        lastName: passengers[0].lastName,
+                        email: passengers[0].email,
+                        phone: passengers[0].phone,
+                        registerNumber: passengers[0].registerNumber,
+                        birthDate: passengers[0].birthDate,
+                        passportNumber: passengers[0].passportNumber,
+                        passportExpiry: passengers[0].passportExpiry,
                         adults,
                         children,
                         totalPrice,
@@ -330,6 +367,13 @@ export default function TourDetailPage() {
                 alert("Төлбөр хийсэн эсэхээ баталгаажуулна уу!");
                 return;
             }
+            if (bookingReference) {
+                fetch("/api/bookings/confirm", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ reference: bookingReference }),
+                }).catch(() => {});
+            }
             setBookedAt(new Date().toISOString());
             setBookingComplete(true);
         }
@@ -346,9 +390,9 @@ export default function TourDetailPage() {
         return price.toLocaleString() + "₮";
     };
 
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileUpload = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
-            setPassengerInfo({ ...passengerInfo, passportFile: e.target.files[0] });
+            setPField(index, "passportFile", e.target.files[0]);
         }
     };
 
@@ -363,7 +407,7 @@ export default function TourDetailPage() {
         const selectedDateStr = selectedDate !== null ? availableDates[selectedDate]?.date ?? "" : "";
         const totalAdults = adults;
         const totalChildren = children;
-        const childUnit = tour.childPrice > 0 ? tour.childPrice : Math.round(tour.price * 0.85);
+        const childUnit = tour.childPrice > 0 ? tour.childPrice : tour.price;
         const subtotal = (totalAdults * tour.price) + (totalChildren * childUnit);
         const fee = Math.round(subtotal * 0.01);
         const bookedAtStr = bookedAt
@@ -436,14 +480,14 @@ export default function TourDetailPage() {
                                         <div>
                                             <h3 className="text-[10px] font-bold text-[#2a6f97] uppercase tracking-wider mb-2">Зорчигчийн мэдээлэл</h3>
                                             <div className="bg-[#f2f8fc] rounded-xl p-4 space-y-2 border border-[#dbeaf5]">
-                                                <p className="font-medium text-[#014f86] text-sm">{passengerInfo.firstName || '-'} {passengerInfo.lastName || ''}</p>
+                                                <p className="font-medium text-[#014f86] text-sm">{passengers[0]?.firstName || '-'} {passengers[0]?.lastName || ''}</p>
                                                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                                                     <span className="text-[#2a6f97]">Утас:</span>
-                                                    <span className="text-[#014f86]">{passengerInfo.phone || '-'}</span>
+                                                    <span className="text-[#014f86]">{passengers[0]?.phone || '-'}</span>
                                                     <span className="text-[#2a6f97]">И-мэйл:</span>
-                                                    <span className="text-[#014f86] truncate">{passengerInfo.email || '-'}</span>
+                                                    <span className="text-[#014f86] truncate">{passengers[0]?.email || '-'}</span>
                                                     <span className="text-[#2a6f97]">Регистр:</span>
-                                                    <span className="text-[#014f86]">{passengerInfo.registerNumber || '-'}</span>
+                                                    <span className="text-[#014f86]">{passengers[0]?.registerNumber || '-'}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -509,7 +553,7 @@ export default function TourDetailPage() {
                                         </button>
                                         <button
                                             onClick={() => {
-                                                const receiptText = `Захиалгын дугаар: ${bookingReference}\nАялал: ${tour.title}\nОгноо: ${selectedDateStr}\nЗорчигч: ${passengerInfo.firstName} ${passengerInfo.lastName}\nНийт дүн: ${formatPrice(totalPrice)}`;
+                                                const receiptText = `Захиалгын дугаар: ${bookingReference}\nАялал: ${tour.title}\nОгноо: ${selectedDateStr}\nЗорчигч: ${passengers[0]?.firstName} ${passengers[0]?.lastName}\nНийт дүн: ${formatPrice(totalPrice)}`;
                                                 navigator.clipboard.writeText(receiptText);
                                                 alert('Баримт хуулагдлаа!');
                                             }}
@@ -676,25 +720,28 @@ export default function TourDetailPage() {
                                             </button>
                                         ))}
                                     </div>
-                                    <div className="p-4 max-h-64 overflow-y-auto">
+                                    <div className="p-4 max-h-[32rem] overflow-y-auto overflow-x-hidden">
                                         {selectedTab === "tanishuulga" && (
                                             <p className="text-sm text-[#2c7da0] leading-relaxed">{tour.description}</p>
                                         )}
-                                        {selectedTab === "hotelever" && (
+                                    {selectedTab === "hotelever" && (
                                             <div className="space-y-3">
-                                                {tour.itinerary.slice(0, 4).map((day, idx) => (
+                                                {tour.itinerary.map((day, idx) => (
                                                     <div key={idx} className="border-l-2 border-[#a9d6e5] pl-3">
-                                                        <div className="flex items-center gap-2">
+                                                        <div className="flex items-center gap-2 mb-1">
                                                             <span className="text-xs font-medium text-[#2a6f97]">{day.day}</span>
                                                             <span className="text-sm font-medium text-[#014f86]">{day.title}</span>
                                                         </div>
+                                                        {day.content && (
+                                                            <div
+                                                                className="hutulbur-content text-xs text-[#2c7da0] leading-relaxed mt-1 overflow-hidden max-w-full"
+                                                                dangerouslySetInnerHTML={{ __html: day.content }}
+                                                            />
+                                                        )}
                                                     </div>
                                                 ))}
-                                                {tour.itinerary.length > 4 && (
-                                                    <p className="text-xs text-[#2a6f97]">+ {tour.itinerary.length - 4} өдөр</p>
-                                                )}
                                             </div>
-                                        )}
+                                    )}
                                         {selectedTab === "bagtsan" && (
                                             <ul className="grid grid-cols-2 gap-1 text-sm text-[#2c7da0]">
                                                 {tour.included.slice(0, 6).map((item, idx) => (
@@ -765,7 +812,7 @@ export default function TourDetailPage() {
                                             <div className="flex items-center justify-between">
                                                 <div>
                                                     <span className="text-sm font-medium text-[#014f86]">Хүүхэд</span>
-                                                    <span className="block text-xs text-[#2c7da0]">2-11 нас · {formatPrice(Math.round(tour.price * 0.85))}</span>
+                                                    <span className="block text-xs text-[#2c7da0]">2-11 нас · {formatPrice(tour.childPrice > 0 ? tour.childPrice : tour.price)}</span>
                                                 </div>
                                             <div className="flex items-center gap-3">
                                                 <button
@@ -820,77 +867,93 @@ export default function TourDetailPage() {
                                         <p className="text-sm text-[#2c7da0] mt-1">Аяллын мэдээлэл, билет авах хүний мэдээллийг бөглөнө үү. (Од *-той талбарууд заавал бөглөнө)</p>
                                         <p className="text-[11px] text-[#2a6f97] mt-1">Мэдээлэл энэ төхөөрөмждөө автоматаар хадгалагдаж, дараагийн захиалгад ашиглагдана.</p>
                                     </div>
-                                    {Object.keys(passengerErrors).length > 0 && (
+                                    {passengerErrors.some((errs) => Object.keys(errs).length > 0) && (
                                         <div className="mb-4 bg-[#fef2f2] border border-[#e74c3c]/30 rounded-xl px-4 py-3">
                                             <p className="text-sm font-semibold text-[#c0392b] mb-1">Дутуу эсвэл буруу мэдээлэл байна:</p>
                                             <ul className="list-disc list-inside text-xs text-[#c0392b] space-y-0.5">
-                                                {Object.values(passengerErrors).map((msg, i) => <li key={i}>{msg}</li>)}
+                                                {passengerErrors.flatMap((errs, i) =>
+                                                    Object.values(errs).map((msg, j) => (
+                                                        <li key={`${i}-${j}`}>Зорчигч #{i + 1}: {msg}</li>
+                                                    ))
+                                                )}
                                             </ul>
                                         </div>
                                     )}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Нэр <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="text" required value={passengerInfo.firstName} onChange={(e) => setPField("firstName", e.target.value)} placeholder="Бат" className={passengerInputCls("firstName")} />
-                                            {pErr("firstName")}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Овог <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="text" required value={passengerInfo.lastName} onChange={(e) => setPField("lastName", e.target.value)} placeholder="Болд" className={passengerInputCls("lastName")} />
-                                            {pErr("lastName")}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Утас <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="tel" required value={passengerInfo.phone} onChange={(e) => setPField("phone", e.target.value)} placeholder="99887766" className={passengerInputCls("phone")} />
-                                            {pErr("phone")}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">И-мэйл <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="email" required value={passengerInfo.email} onChange={(e) => setPField("email", e.target.value)} placeholder="example@gmail.com" className={passengerInputCls("email")} />
-                                            {pErr("email")}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Регистрийн дугаар</label>
-                                            <input
-                                                type="text"
-                                                value={passengerInfo.registerNumber}
-                                                onChange={(e) => setPField("registerNumber", e.target.value)}
-                                                placeholder="УБ12345678"
-                                                className={passengerInputCls("registerNumber")}
-                                            />
-                                            {pErr("registerNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш — жишээ: УБ12345678</p>}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Төрсөн огноо <span className="text-[#e74c3c]">*</span></label>
-                                            <input type="date" required max={TODAY_ISO} value={passengerInfo.birthDate} onChange={(e) => setPField("birthDate", e.target.value)} className={passengerInputCls("birthDate")} />
-                                            {pErr("birthDate")}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспортын дугаар</label>
-                                            <input type="text" value={passengerInfo.passportNumber} onChange={(e) => setPField("passportNumber", e.target.value)} placeholder="AA1234567" className={passengerInputCls("passportNumber")} />
-                                            {pErr("passportNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш — Латин үсэг, тоо 6-12 тэмдэгт</p>}
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспорт дуусах огноо</label>
-                                            <input type="date" value={passengerInfo.passportExpiry} onChange={(e) => setPField("passportExpiry", e.target.value)} className={passengerInputCls("passportExpiry")} />
-                                            {pErr("passportExpiry") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш</p>}
-                                        </div>
-                                    </div>
-                                    <div className="mt-4 border-2 border-dashed border-[#dbeaf5] rounded-xl p-6 text-center hover:border-[#014f86] transition-colors bg-[#f7fbfd]">
-                                        <input type="file" id="passportFile" onChange={handleFileUpload} accept=".jpg,.jpeg,.png,.pdf" className="hidden" />
-                                        <label htmlFor="passportFile" className="cursor-pointer">
-                                            <div className="flex flex-col items-center gap-2">
-                                                <svg className="w-10 h-10 text-[#2a6f97]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                                                </svg>
-                                                <span className="text-sm font-medium text-[#014f86]">Паспортын зураг сонгох</span>
-                                                <span className="text-xs text-[#2a6f97]">JPG, PNG, PDF · 15MB хүртэл (нэмэлт)</span>
-                                                {passengerInfo.passportFile && (
-                                                    <span className="text-xs text-[#2a6f97] font-medium">✅ {passengerInfo.passportFile.name}</span>
-                                                )}
+                                    {passengers.map((p, idx) => {
+                                        const errs = passengerErrors[idx] ?? {};
+                                        return (
+                                            <div key={idx} className={`${idx > 0 ? "mt-8 pt-6 border-t-2 border-[#dbeaf5]" : ""}`}>
+                                                <h3 className="text-lg font-bold text-[#014f86] mb-4 flex items-center gap-2">
+                                                    <span className="w-7 h-7 rounded-full bg-[#014f86] text-white text-xs flex items-center justify-center font-bold">{idx + 1}</span>
+                                                    Зорчигч #{idx + 1}
+                                                    {idx === 0 && <span className="text-xs font-normal text-[#2a6f97]">(Захиалагч)</span>}
+                                                </h3>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Нэр <span className="text-[#e74c3c]">*</span></label>
+                                                        <input type="text" required value={p.firstName} onChange={(e) => setPField(idx, "firstName", e.target.value)} placeholder="Бат" className={passengerInputCls(idx, "firstName")} />
+                                                        {pErr(idx, "firstName")}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Овог <span className="text-[#e74c3c]">*</span></label>
+                                                        <input type="text" required value={p.lastName} onChange={(e) => setPField(idx, "lastName", e.target.value)} placeholder="Болд" className={passengerInputCls(idx, "lastName")} />
+                                                        {pErr(idx, "lastName")}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Утас <span className="text-[#e74c3c]">*</span></label>
+                                                        <input type="tel" required value={p.phone} onChange={(e) => setPField(idx, "phone", e.target.value)} placeholder="99887766" className={passengerInputCls(idx, "phone")} />
+                                                        {pErr(idx, "phone")}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">И-мэйл <span className="text-[#e74c3c]">*</span></label>
+                                                        <input type="email" required value={p.email} onChange={(e) => setPField(idx, "email", e.target.value)} placeholder="example@gmail.com" className={passengerInputCls(idx, "email")} />
+                                                        {pErr(idx, "email")}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Регистрийн дугаар</label>
+                                                        <input
+                                                            type="text"
+                                                            value={p.registerNumber}
+                                                            onChange={(e) => setPField(idx, "registerNumber", e.target.value)}
+                                                            placeholder="УБ12345678"
+                                                            className={passengerInputCls(idx, "registerNumber")}
+                                                        />
+                                                        {pErr(idx, "registerNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш — жишээ: УБ12345678</p>}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Төрсөн огноо <span className="text-[#e74c3c]">*</span></label>
+                                                        <input type="date" required max={TODAY_ISO} value={p.birthDate} onChange={(e) => setPField(idx, "birthDate", e.target.value)} className={passengerInputCls(idx, "birthDate")} />
+                                                        {pErr(idx, "birthDate")}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспортын дугаар</label>
+                                                        <input type="text" value={p.passportNumber} onChange={(e) => setPField(idx, "passportNumber", e.target.value)} placeholder="AA1234567" className={passengerInputCls(idx, "passportNumber")} />
+                                                        {pErr(idx, "passportNumber") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш — Латин үсэг, тоо 6-12 тэмдэгт</p>}
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-[#014f86] mb-1">Паспорт дуусах огноо</label>
+                                                        <input type="date" value={p.passportExpiry} onChange={(e) => setPField(idx, "passportExpiry", e.target.value)} className={passengerInputCls(idx, "passportExpiry")} />
+                                                        {pErr(idx, "passportExpiry") ?? <p className="text-[10px] text-[#2a6f97] mt-1">Заавал биш</p>}
+                                                    </div>
+                                                </div>
+                                                <div className="mt-4 border-2 border-dashed border-[#dbeaf5] rounded-xl p-6 text-center hover:border-[#014f86] transition-colors bg-[#f7fbfd]">
+                                                    <input type={`file-${idx}`} id={`passportFile-${idx}`} onChange={(e) => handleFileUpload(idx, e)} accept=".jpg,.jpeg,.png,.pdf" className="hidden" />
+                                                    <label htmlFor={`passportFile-${idx}`} className="cursor-pointer">
+                                                        <div className="flex flex-col items-center gap-2">
+                                                            <svg className="w-10 h-10 text-[#2a6f97]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                                            </svg>
+                                                            <span className="text-sm font-medium text-[#014f86]">Паспортын зураг сонгох</span>
+                                                            <span className="text-xs text-[#2a6f97]">JPG, PNG, PDF · 15MB хүртэл (нэмэлт)</span>
+                                                            {p.passportFile && (
+                                                                <span className="text-xs text-[#2a6f97] font-medium">✅ {p.passportFile.name}</span>
+                                                            )}
+                                                        </div>
+                                                    </label>
+                                                </div>
                                             </div>
-                                        </label>
-                                    </div>
+                                        );
+                                    })}
                                     <div className="flex gap-3 mt-6">
                                         <button onClick={handlePrevStep} className="px-6 py-2.5 border border-[#dbeaf5] text-[#014f86] font-medium rounded-xl hover:bg-[#f2f8fc] transition-colors">Буцах</button>
                                         <button onClick={handleNextStep} className="flex-1 py-2.5 bg-[#014f86] text-white font-bold rounded-xl hover:bg-[#2a6f97] transition-all hover:shadow-md">Үргэлжлүүлэх →</button>
@@ -998,18 +1061,18 @@ export default function TourDetailPage() {
                                         <div className="p-5 space-y-3">
                                             <div className="flex flex-col sm:flex-row sm:justify-between border-b border-[#f2f8fc] pb-3 hover:bg-[#f7fbfd] -mx-2 px-2 rounded transition-colors">
                                                 <span className="text-sm text-[#2c7da0]">Банк:</span>
-                                                <span className="text-sm font-medium text-[#014f86]">Хаан банк</span>
+                                                <span className="text-sm font-medium text-[#014f86]">{settings.bankName}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:justify-between border-b border-[#f2f8fc] pb-3 hover:bg-[#f7fbfd] -mx-2 px-2 rounded transition-colors">
                                                 <span className="text-sm text-[#2c7da0]">Дансны нэр:</span>
-                                                <span className="text-sm font-medium text-[#014f86]">Аяллын гүүр ХХК</span>
+                                                <span className="text-sm font-medium text-[#014f86]">{settings.bankAccountName}</span>
                                             </div>
                                             <div className="flex items-center justify-between w-full border-b border-[#f2f8fc] pb-3 hover:bg-[#f7fbfd] -mx-2 px-2 rounded transition-colors">
                                                 <span className="text-sm text-[#2c7da0]">Дансны дугаар:</span>
                                                 <div className="flex items-center gap-3">
-                                                    <span className="text-sm font-medium text-[#014f86] font-mono">5027647688</span>
+                                                    <span className="text-sm font-medium text-[#014f86] font-mono">{settings.bankAccountNumber}</span>
                                                     <button
-                                                        onClick={() => copyToClipboard("5027647688", "account")}
+                                                        onClick={() => copyToClipboard(settings.bankAccountNumber, "account")}
                                                         className="text-[#2a6f97] hover:text-[#014f86] transition-colors"
                                                     >
                                                         {copiedField === "account" ? (
@@ -1027,9 +1090,9 @@ export default function TourDetailPage() {
                                             <div className="flex items-center justify-between w-full border-b border-[#f2f8fc] pb-3 hover:bg-[#f7fbfd] -mx-2 px-2 rounded transition-colors">
                                                 <span className="text-sm text-[#2c7da0]">IBAN:</span>
                                                 <div className="flex items-center gap-3">
-                                                    <span className="text-sm font-medium text-[#014f86] font-mono">14000500 5027647688</span>
+                                                    <span className="text-sm font-medium text-[#014f86] font-mono">{settings.bankIban}</span>
                                                     <button
-                                                        onClick={() => copyToClipboard("140005005027647688", "iban")}
+                                                        onClick={() => copyToClipboard(settings.bankIban.replace(/\s/g, ""), "iban")}
                                                         className="text-[#2a6f97] hover:text-[#014f86] transition-colors"
                                                     >
                                                         {copiedField === "iban" ? (
@@ -1087,12 +1150,12 @@ export default function TourDetailPage() {
                                             {children > 0 && (
                                                 <div className="flex justify-between border-b border-[#f2f8fc] pb-3 hover:bg-[#f7fbfd] -mx-2 px-2 rounded transition-colors">
                                                     <span className="text-sm text-[#2c7da0]">Хүүхэд × {children}</span>
-                                                    <span className="text-sm text-[#014f86]">{formatPrice(Math.round(tour.price * 0.85) * children)}</span>
+                                                    <span className="text-sm text-[#014f86]">{formatPrice((tour.childPrice > 0 ? tour.childPrice : tour.price) * children)}</span>
                                                 </div>
                                             )}
                                             <div className="flex justify-between border-b border-[#f2f8fc] pb-3 hover:bg-[#f7fbfd] -mx-2 px-2 rounded transition-colors">
                                                 <span className="text-sm text-[#2c7da0]">Онлайн захиалгын шимтгэл</span>
-                                                <span className="text-sm text-[#014f86]">+{formatPrice(Math.round((adults * tour.price + children * Math.round(tour.price * 0.85)) * 0.01))}</span>
+                                                <span className="text-sm text-[#014f86]">+{formatPrice(Math.round((adults * tour.price + children * (tour.childPrice > 0 ? tour.childPrice : tour.price)) * 0.01))}</span>
                                             </div>
                                             <div className="flex justify-between items-center pt-2">
                                                 <span className="text-base font-bold text-[#014f86]">Нийт төлөх</span>
